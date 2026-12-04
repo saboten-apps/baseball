@@ -17,9 +17,22 @@ function goalLong(st) {
   return st.oppRuns ? ROSTER[st.opp].name + 'に' + st.oppRuns + '点リードされている。3回までに' + st.runs + '点取って逆転しよう。'
     : ROSTER[st.opp].name + 'から、3回までに' + st.runs + '点取ろう。';
 }
+/* 試合の情報（#goal）は、3本線のボタン（#goalBtn）で開く。開いたままだと投手にかかるので、少したつか、球が投げられたら閉じる。ストーリーは、試合の始まりに目標を見せる */
+let goalTimer = 0, goalWasIdle = true;
+function setGoalOpen(on, ms) {
+  clearTimeout(goalTimer);
+  $('#goal').classList.toggle('open', !!on);
+  $('#goalBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on && ms) goalTimer = setTimeout(() => setGoalOpen(false), ms);
+}
+$('#goalBtn').addEventListener('click', () => setGoalOpen(!$('#goal').classList.contains('open'), 8000));
 function updateGoal() {
   const el = $('#goal');
-  if (!G || phase === 'idle') { el.innerHTML = ''; return; }
+  const idle = !G || phase === 'idle';
+  $('#goalBtn').hidden = idle;
+  if (idle) { el.innerHTML = ''; setGoalOpen(false); goalWasIdle = true; return; }
+  if (goalWasIdle && story) setGoalOpen(true, 4000);
+  goalWasIdle = false;
   if (online) {
     el.innerHTML = 'オンライン 部屋' + onl.code + '<br>' + teamName(onl.side) + '・' + (mode === 'bat' ? '攻撃中' : '守備中')
       + (mode === 'bat' && giantActive() ? '　<span class="hot">巨大バット！</span>' : '')
