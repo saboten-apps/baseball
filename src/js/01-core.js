@@ -553,13 +553,27 @@ function walk() {
   B[0] = bsp;
   return 'フォアボール';
 }
-/* デッドボール：投球が打者の体の位置（打者側の外へ大きく外れたコース）に来たら当たる。見逃したときだけ */
-const HBP_EDGE = 1.35;                                          // これより打者側に外れた球は体に当たりうる（1.0 がゾーンの端、打者の体は約1.6〜）
+/* デッドボール：見逃した投球が、描かれている打者の体に当たったとき。
+   当たり判定は、いま画面に出ている打者の体（頭・胴・腕・脚・耳など。バットは除く）の形そのもので決める。
+   以前は「ゾーンの端の1.35倍より外」という固定の位置で、確率で決めていた。ぬいぐるみ造形で体を外側へ約0.4m寄せたあと、体から10cm以上離れた球もデッドボールになっていた。
+   体の見た目を変えても、判定が自動でついてくる。ゾーンの中の球は、体に届かないので、当たらない（体の近い端は、ゾーンの端より0.2m以上外）。 */
+function batterHitBy(p) {                                       // p：ボールが本塁を通るワールド座標
+  if (!p || typeof batterF === 'undefined' || !batterF.g) return false;
+  batterF.g.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), box = new THREE.Box3();
+  let hit = false;
+  batterF.g.traverseVisible(o => {
+    if (hit || !o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const pos = o.geometry.attributes.position;
+    box.makeEmpty();
+    for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
+    if (p.x >= box.min.x - BALL_R && p.x <= box.max.x + BALL_R && p.y >= box.min.y - BALL_R && p.y <= box.max.y + BALL_R) hit = true;
+  });
+  return hit;
+}
 function hbpCheck() {
   if (steal || curBunt || !ball) return false;
-  const inside = (shownLeft ? 1 : -1) * ball.T[0];            // 打者の体に近づく向きがプラス
-  if (inside < HBP_EDGE) return false;
-  return Math.random() < clamp((inside - 1.2) / 0.5, 0.3, 1);
+  return batterHitBy(ball.tgt);
 }
 function hitByPitch() {
   const bsp = curBatter().sp;
@@ -648,6 +662,7 @@ function contact(dt, d, vy, speed, boost, crit, evAdd) {
 
 /* ---- pitch flight ---- */
 function launchBall(o) {
+  if (typeof setGoalOpen === 'function') setGoalOpen(false);   // 球が来る間は、試合の情報を閉じる（投手にかかるため）
   if (beastForRole('pit')) o = { ...o, speed: 200 };
   let dk = false;
   const T = TYPES[o.key], PT = curPitcher(), BRK = 0.55 + 0.15 * PT.b, hs = PT.hand === 'L' ? -1 : 1;   // a lefty's breaks are mirrored

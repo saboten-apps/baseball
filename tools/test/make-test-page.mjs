@@ -56,6 +56,10 @@ window.__dbg.plushPreview=()=>showMascotGallery(0);
 window.__dbg.makeStars=()=>{for(const t of Object.values(ROSTER)){if(t.pit)t.pit[0][5]=String(t.pit[0][5]||'R').replace('*','')+'*';if(t.bat)t.bat[0][3]=String(t.bat[0][3]||'R').replace('*','')+'*';}};
 window.__dbg.starGlow=()=>({phase,pk:pitcherK(now_()),bat:{v:batAura.visible,o:batAura.material.opacity},pit:{v:pitAura.visible,o:pitAura.material.opacity},k:starGlow,batStar:!!shownStar,pitStar:!!curPitcher().star});
 window.__dbg.hap=(n,d)=>queueHap({n,d});
+window.__dbg.hbpWorld=(team,left,x,y)=>{__dbg.batterView(team,0,false,left);return batterHitBy({x,y});};
+window.__dbg.hbpAt=(team,left,tx,ty)=>{__dbg.batterView(team,0,false,left);const s0=steal,c0=curBunt;steal=null;curBunt=false;ball={tgt:zoneToWorld(tx,ty)};const r=hbpCheck();ball=null;steal=s0;curBunt=c0;return r;};
+window.__dbg.bodyEdge=(team,left)=>{__dbg.batterView(team,0,false,left);batterF.g.updateMatrixWorld(true);const sx=left?1:-1,v=new THREE.Vector3();let near=9,ymin=9,ymax=-9;batterF.g.traverseVisible(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return;const pos=o.geometry.attributes.position;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);near=Math.min(near,sx*v.x);ymin=Math.min(ymin,v.y);ymax=Math.max(ymax,v.y);}});return {sx,near,ymin,ymax,ZW,BALL_R};};
+window.__dbg.zoneEdges=()=>({ZW,ZY0,ZH,BALL_R});
 window.__dbg.plushState=()=>{const f=mascotGallery.f;return {species:f.sp,plush:!!f.plush&&f.plush.root.visible,base:f.body.visible,head:f.head.visible,meshes:f.plush?f.plush.root.children.length:0,face:f.ex};};
 window.__dbg.reviewOfferExpire=()=>{if(onlineReview.ctx){onlineReview.ctx.until=now_()-1;nextAt=Infinity;}};
 window.__dbg.pitcherView=(team,k=0,beast=false)=>{

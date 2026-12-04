@@ -80,7 +80,11 @@ canvas { display: block; width: 100%; height: 100%; }
 .acts[hidden] { display: none; }
 .chip { flex: 1 1 0; min-width: 0; font: 700 14px var(--f-body); color: var(--lamp); background: var(--panel); border: 1px solid var(--lamp); border-radius: 10px; min-height: 44px; padding: 6px 4px; }
 .chip.on { background: var(--lamp); color: #1a1406; }
-#goal { position: absolute; top: 10px; left: 12px; max-width: calc(100% - 112px); font: 700 11.5px/1.4 var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; pointer-events: none; }
+/* 試合の情報：3本線のボタン（#goalBtn）で開く。常に出しておくと、投手にかかって見えない */
+#goalBtn { position: absolute; top: 10px; left: 12px; z-index: 5; width: 42px; height: 36px; padding: 0; font: 700 22px/1 var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 8px; }
+#goalBtn[aria-expanded="true"] { color: var(--lamp); border-color: var(--lamp); }
+#goal:not(.open) { display: none; }
+#goal { position: absolute; top: 52px; left: 12px; z-index: 5; max-width: calc(100% - 24px); font: 700 11.5px/1.4 var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; pointer-events: none; }
 #goal:empty { display: none; }
 #goal .hot { color: var(--lamp); }
 #spd.hot { color: #ff9a5a; border-color: #ff9a5a; }
@@ -186,7 +190,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .seg[hidden] { display: none; }
 /* メニュー類が開いている間は試合用の表示をしまって、画面いっぱいに */
 #app.ov .board, #app.ov .ctl { display: none; }
-#app.ov #cmtBtn, #app.ov #bgmBtn, #app.ov #goal, #app.ov #spd, #app.ov #hapB, #app.ov #cmt, #app.ov #hint, #app.ov #hap { visibility: hidden; }
+#app.ov #cmtBtn, #app.ov #bgmBtn, #app.ov #goal, #app.ov #goalBtn, #app.ov #spd, #app.ov #hapB, #app.ov #cmt, #app.ov #hint, #app.ov #hap { visibility: hidden; }
 
 #overlay { background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(6, 14, 12, .5), rgba(6, 14, 12, .93) 78%); gap: 16px; }
 #overlay.clear { background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(6, 14, 12, .15), rgba(6, 14, 12, .75) 80%); }
@@ -292,7 +296,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 #story-final .made { font: 15px var(--f-num); letter-spacing: .06em; margin-top: 25px; }
 #story-final .question { font: 20px var(--f-num); letter-spacing: .08em; margin-top: 45px; animation: story-question 1.2s ease-out; }
 #story-final button { position: absolute; bottom: max(25px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); border: 1px solid #555; background: #000; color: #aaa; font: 12px sans-serif; padding: 12px 20px; border-radius: 24px; }
-#app.story-final .board, #app.story-final .ctl, #app.story-final #cmtBtn, #app.story-final #bgmBtn, #app.story-final #goal, #app.story-final #hint, #app.story-final #cmt, #app.story-final #spd, #app.story-final #banner, #app.story-final #hapB { display: none; }
+#app.story-final .board, #app.story-final .ctl, #app.story-final #cmtBtn, #app.story-final #bgmBtn, #app.story-final #goal, #app.story-final #goalBtn, #app.story-final #hint, #app.story-final #cmt, #app.story-final #spd, #app.story-final #banner, #app.story-final #hapB { display: none; }
 @keyframes story-question { from { opacity: 0; } to { opacity: 1; } }
 @media (max-height: 620px) { #overlay.story-scene { place-content: start center; } #story-art { max-height: 18vh; } #overlay.story-scene #od { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .scene-animal, .scene-person, .scene-balloon, .scene-aura, #story-final .question { animation: none !important; } }

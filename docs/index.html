@@ -111,7 +111,11 @@ canvas { display: block; width: 100%; height: 100%; }
 .acts[hidden] { display: none; }
 .chip { flex: 1 1 0; min-width: 0; font: 700 14px var(--f-body); color: var(--lamp); background: var(--panel); border: 1px solid var(--lamp); border-radius: 10px; min-height: 44px; padding: 6px 4px; }
 .chip.on { background: var(--lamp); color: #1a1406; }
-#goal { position: absolute; top: 10px; left: 12px; max-width: calc(100% - 112px); font: 700 11.5px/1.4 var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; pointer-events: none; }
+/* 試合の情報：3本線のボタン（#goalBtn）で開く。常に出しておくと、投手にかかって見えない */
+#goalBtn { position: absolute; top: 10px; left: 12px; z-index: 5; width: 42px; height: 36px; padding: 0; font: 700 22px/1 var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 8px; }
+#goalBtn[aria-expanded="true"] { color: var(--lamp); border-color: var(--lamp); }
+#goal:not(.open) { display: none; }
+#goal { position: absolute; top: 52px; left: 12px; z-index: 5; max-width: calc(100% - 24px); font: 700 11.5px/1.4 var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; pointer-events: none; }
 #goal:empty { display: none; }
 #goal .hot { color: var(--lamp); }
 #spd.hot { color: #ff9a5a; border-color: #ff9a5a; }
@@ -217,7 +221,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .seg[hidden] { display: none; }
 /* メニュー類が開いている間は試合用の表示をしまって、画面いっぱいに */
 #app.ov .board, #app.ov .ctl { display: none; }
-#app.ov #cmtBtn, #app.ov #bgmBtn, #app.ov #goal, #app.ov #spd, #app.ov #hapB, #app.ov #cmt, #app.ov #hint, #app.ov #hap { visibility: hidden; }
+#app.ov #cmtBtn, #app.ov #bgmBtn, #app.ov #goal, #app.ov #goalBtn, #app.ov #spd, #app.ov #hapB, #app.ov #cmt, #app.ov #hint, #app.ov #hap { visibility: hidden; }
 
 #overlay { background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(6, 14, 12, .5), rgba(6, 14, 12, .93) 78%); gap: 16px; }
 #overlay.clear { background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(6, 14, 12, .15), rgba(6, 14, 12, .75) 80%); }
@@ -323,7 +327,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 #story-final .made { font: 15px var(--f-num); letter-spacing: .06em; margin-top: 25px; }
 #story-final .question { font: 20px var(--f-num); letter-spacing: .08em; margin-top: 45px; animation: story-question 1.2s ease-out; }
 #story-final button { position: absolute; bottom: max(25px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); border: 1px solid #555; background: #000; color: #aaa; font: 12px sans-serif; padding: 12px 20px; border-radius: 24px; }
-#app.story-final .board, #app.story-final .ctl, #app.story-final #cmtBtn, #app.story-final #bgmBtn, #app.story-final #goal, #app.story-final #hint, #app.story-final #cmt, #app.story-final #spd, #app.story-final #banner, #app.story-final #hapB { display: none; }
+#app.story-final .board, #app.story-final .ctl, #app.story-final #cmtBtn, #app.story-final #bgmBtn, #app.story-final #goal, #app.story-final #goalBtn, #app.story-final #hint, #app.story-final #cmt, #app.story-final #spd, #app.story-final #banner, #app.story-final #hapB { display: none; }
 @keyframes story-question { from { opacity: 0; } to { opacity: 1; } }
 @media (max-height: 620px) { #overlay.story-scene { place-content: start center; } #story-art { max-height: 18vh; } #overlay.story-scene #od { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .scene-animal, .scene-person, .scene-balloon, .scene-aura, #story-final .question { animation: none !important; } }
@@ -449,6 +453,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     <button id="bgmBtn" aria-label="応援の音楽">♪ 応援 オン</button>
     <div id="hint"></div>
     <div id="spd"></div>
+    <button id="goalBtn" aria-label="試合の情報を開く・閉じる" aria-expanded="false" hidden>☰</button>
     <div id="goal"></div>
     <div id="hapB"></div>
     <div id="overlay">
@@ -1037,13 +1042,27 @@ function walk() {
   B[0] = bsp;
   return 'フォアボール';
 }
-/* デッドボール：投球が打者の体の位置（打者側の外へ大きく外れたコース）に来たら当たる。見逃したときだけ */
-const HBP_EDGE = 1.35;                                          // これより打者側に外れた球は体に当たりうる（1.0 がゾーンの端、打者の体は約1.6〜）
+/* デッドボール：見逃した投球が、描かれている打者の体に当たったとき。
+   当たり判定は、いま画面に出ている打者の体（頭・胴・腕・脚・耳など。バットは除く）の形そのもので決める。
+   以前は「ゾーンの端の1.35倍より外」という固定の位置で、確率で決めていた。ぬいぐるみ造形で体を外側へ約0.4m寄せたあと、体から10cm以上離れた球もデッドボールになっていた。
+   体の見た目を変えても、判定が自動でついてくる。ゾーンの中の球は、体に届かないので、当たらない（体の近い端は、ゾーンの端より0.2m以上外）。 */
+function batterHitBy(p) {                                       // p：ボールが本塁を通るワールド座標
+  if (!p || typeof batterF === 'undefined' || !batterF.g) return false;
+  batterF.g.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), box = new THREE.Box3();
+  let hit = false;
+  batterF.g.traverseVisible(o => {
+    if (hit || !o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const pos = o.geometry.attributes.position;
+    box.makeEmpty();
+    for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
+    if (p.x >= box.min.x - BALL_R && p.x <= box.max.x + BALL_R && p.y >= box.min.y - BALL_R && p.y <= box.max.y + BALL_R) hit = true;
+  });
+  return hit;
+}
 function hbpCheck() {
   if (steal || curBunt || !ball) return false;
-  const inside = (shownLeft ? 1 : -1) * ball.T[0];            // 打者の体に近づく向きがプラス
-  if (inside < HBP_EDGE) return false;
-  return Math.random() < clamp((inside - 1.2) / 0.5, 0.3, 1);
+  return batterHitBy(ball.tgt);
 }
 function hitByPitch() {
   const bsp = curBatter().sp;
@@ -1132,6 +1151,7 @@ function contact(dt, d, vy, speed, boost, crit, evAdd) {
 
 /* ---- pitch flight ---- */
 function launchBall(o) {
+  if (typeof setGoalOpen === 'function') setGoalOpen(false);   // 球が来る間は、試合の情報を閉じる（投手にかかるため）
   if (beastForRole('pit')) o = { ...o, speed: 200 };
   let dk = false;
   const T = TYPES[o.key], PT = curPitcher(), BRK = 0.55 + 0.15 * PT.b, hs = PT.hand === 'L' ? -1 : 1;   // a lefty's breaks are mirrored
@@ -3442,9 +3462,22 @@ function goalLong(st) {
   return st.oppRuns ? ROSTER[st.opp].name + 'に' + st.oppRuns + '点リードされている。3回までに' + st.runs + '点取って逆転しよう。'
     : ROSTER[st.opp].name + 'から、3回までに' + st.runs + '点取ろう。';
 }
+/* 試合の情報（#goal）は、3本線のボタン（#goalBtn）で開く。開いたままだと投手にかかるので、少したつか、球が投げられたら閉じる。ストーリーは、試合の始まりに目標を見せる */
+let goalTimer = 0, goalWasIdle = true;
+function setGoalOpen(on, ms) {
+  clearTimeout(goalTimer);
+  $('#goal').classList.toggle('open', !!on);
+  $('#goalBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on && ms) goalTimer = setTimeout(() => setGoalOpen(false), ms);
+}
+$('#goalBtn').addEventListener('click', () => setGoalOpen(!$('#goal').classList.contains('open'), 8000));
 function updateGoal() {
   const el = $('#goal');
-  if (!G || phase === 'idle') { el.innerHTML = ''; return; }
+  const idle = !G || phase === 'idle';
+  $('#goalBtn').hidden = idle;
+  if (idle) { el.innerHTML = ''; setGoalOpen(false); goalWasIdle = true; return; }
+  if (goalWasIdle && story) setGoalOpen(true, 4000);
+  goalWasIdle = false;
   if (online) {
     el.innerHTML = 'オンライン 部屋' + onl.code + '<br>' + teamName(onl.side) + '・' + (mode === 'bat' ? '攻撃中' : '守備中')
       + (mode === 'bat' && giantActive() ? '　<span class="hot">巨大バット！</span>' : '')
@@ -5523,8 +5556,7 @@ function setAim(x, y) {
   const p = screenToZone(x, y); if (!p) return;
   p.x = clamp(p.x, -ZW * 2, ZW * 2); p.y = clamp(p.y, ZY0 - ZH * 2, ZY0 + ZH * 2);
   aim = p;
-  const inside = (shownLeft ? 1 : -1) * p.x / ZW;                 // 打者の体に当たるコースなら、狙いの輪が赤くなる
-  const ac2 = mode === 'pit' && inside >= HBP_EDGE ? '#ff4a3c' : '#f4c95a';
+  const ac2 = mode === 'pit' && batterHitBy(p) ? '#ff4a3c' : '#f4c95a';   // 打者の体に当たるコースなら、狙いの輪が赤くなる（デッドボールの判定と同じ）
   aimRing.material.color.set(ac2); aimRing.children.forEach(m => m.material.color.set(ac2));
 }
 cv.addEventListener('pointerdown', e => {

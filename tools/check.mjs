@@ -138,7 +138,9 @@ if (full && ok) {
     ['tools/test/beast-effects.mjs', 'beast-effects.mjs'],
     ['tools/test/pitcher-clearance.mjs', 'pitcher-clearance.mjs'],
     ['tools/test/batter-clearance.mjs', 'batter-clearance.mjs'],
-    ['tools/test/star-glow.mjs', 'star-glow.mjs']
+    ['tools/test/star-glow.mjs', 'star-glow.mjs'],
+    ['tools/test/hbp-body.mjs', 'hbp-body.mjs'],
+    ['tools/test/goal-menu.mjs', 'goal-menu.mjs']
   ]) {
     if (runNode(script, name, out => out.trim().endsWith('[]') && !out.includes('DIFF '))) {
       console.log(`✓ ${name} 通過`);
