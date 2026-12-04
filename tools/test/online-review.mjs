@@ -123,7 +123,7 @@ try{
   assert.deepEqual((await state(A)).r.left,{home:2,away:2});
   await A.evaluate(()=>__dbg.receiveOnline({type:'review-open',round:0,pn:1,side:'home',from:'old'}));assert.equal((await state(A)).r.active,false);
   }
-  // Any taken pitch can be reviewed, including clear calls, strike three and ball four.
+  // Only borderline taken pitches (within about 3.4 cm of the zone edge) can be reviewed, including strike three and ball four. Clear pitches are not offered and never hold the game for 5 seconds.
   console.log('Checking voluntary pitch challenges');
   if(!pitchOnly){for(const p of [A,B])await p.evaluate(()=>{__dbg.G.over=true;__dbg.finishOnline();});
   await Promise.all([A.click('#goBtn'),B.click('#goBtn')]);
@@ -134,7 +134,7 @@ try{
   for(const s of sample){const close=Math.abs(Math.max(Math.abs(s.tx),Math.abs(s.ty))-1)<=.100000001;assert.ok(close?s.flips>4800&&s.flips<5200:s.flips===0,JSON.stringify(s));}
   console.log('Borderline samples',JSON.stringify(sample));
   // Skipping one side cannot remove the other side's right to request review.
-  await setup();await pitch({kind:'take'},upheld,'steal');
+  await setup();await pitch({kind:'take'},upheld,'steal',.95,0);
   for(const p of [A,B])await p.evaluate(()=>__dbg.reviewOfferHold());
   await A.waitForFunction(()=>!document.querySelector('#review-skip').hidden);await A.screenshot({path:'tools/test/review-skip-390.png'});await A.click('#review-skip');
   for(const p of [A,B])await p.waitForFunction(()=>__dbg.review().declined.home);
@@ -143,12 +143,12 @@ try{
   for(const p of [A,B])await p.waitForFunction(()=>__dbg.review().offerClosed).catch(async e=>{console.log('Skip failed',JSON.stringify({a:await state(A),b:await state(B)}));throw e;});
   assert.deepEqual((await state(A)).r.left,{home:2,away:2});
   for(const p of [A,B])await p.waitForFunction(()=>['ready','wait'].includes(__dbg.phase));
-  await setup({bases:[0,0,0],outs:2,s:2});await pitch({kind:'take'},9);
+  await setup({bases:[0,0,0],outs:2,s:2});await pitch({kind:'take'},9,null,.95,0);
   assert.equal((await state(A)).r.pitchCall.initial,true);
   assert.equal(await A.locator('#pitch-review-request').isHidden(),true);
   await review(B,false,null,'pitch');
   assert.equal((await state(A)).g.inning,2);assert.equal((await state(A)).r.left.away,1);
-  await setup({bases:[0,0,0],b:3});await pitch({kind:'take'},9,null,2.1,.1);
+  await setup({bases:[0,0,0],b:3});await pitch({kind:'take'},9,null,1.05,.1);
   assert.equal((await state(A)).r.pitchCall.initial,false);
   await review(A,false,null,'pitch');
   assert.ok((await state(A)).g.bases[0]);assert.equal((await state(A)).r.left.home,1);
@@ -162,7 +162,7 @@ try{
   assert.equal((await state(A)).g.runs,1);await review(B,true,null,'pitch');
   assert.equal((await state(A)).g.runs,0);assert.equal((await state(A)).g.b,3);assert.equal((await state(A)).g.s,2);assert.deepEqual((await state(A)).g.bases,[3,3,3]);assert.equal((await state(A)).g.over,false);assert.equal((await state(A)).r.left.away,1);
   // The single eligible team can skip without using a challenge or waiting out the offer.
-  await setup({bases:[0,0,0]});await pitch({kind:'take'},9,null,2.1,0);
+  await setup({bases:[0,0,0]});await pitch({kind:'take'},9,null,1.05,0);
   for(const p of [A,B])await p.evaluate(()=>__dbg.reviewOfferHold());
   await A.waitForFunction(()=>!document.querySelector('#review-skip').hidden);await A.click('#review-skip');
   for(const p of [A,B])await p.waitForFunction(()=>['ready','wait'].includes(__dbg.phase));
@@ -170,13 +170,36 @@ try{
   await setup({bases:[0,0,0]});await pitch({kind:'take'},9,null,1,0);
   assert.equal((await state(A)).r.pitchCall.truth,true,'Zone edge is a strike');
   await review(B,false,null,'pitch');assert.equal((await state(A)).r.left.away,0);
-  await setup({bases:[0,0,0]});await pitch({kind:'take'},9);
+  await setup({bases:[0,0,0]});await pitch({kind:'take'},9,null,.95,0);
   assert.equal(await B.locator('#pitch-review-request').isHidden(),true,'Pitch and race reviews share the allowance');
+  // Clear pitches (zone center, well outside, and just outside the 3.4 cm band) are not offered and do not hold the game for the 5 second offer.
+  // 際どくない球は、チャレンジの対象にならず、受付の待ち（5秒）も入らない。際どい球は、受付の待ちが入る
+  for(const [tx,ty] of [[.2,.1],[0,0],[2.1,.1],[-2,.5],[.7,.7],[1.25,0],[.7,0],[1.2,0],[0,-1.2]]){
+    await setup({bases:[0,0,0]});await pitch({kind:'take'},9,null,tx,ty);
+    for(const p of [A,B]){
+      const r=(await state(p)).r;
+      assert.equal(r.pitchCall,undefined,`Clear pitch ${tx},${ty} must not be challengeable`);
+      assert.equal(r.held,false,`Clear pitch ${tx},${ty} must not hold the game for the 5 second offer`);
+      assert.equal(await p.locator('#pitch-review-request').isHidden(),true,`Clear pitch ${tx},${ty} must not show the challenge button`);
+    }
+  }
+  for(const [tx,ty] of [[1.05,0],[.95,0],[-1.08,.3],[0,.92],[.5,-1.09]]){
+    for(const p of [A,B])await p.evaluate(()=>__dbg.reviewLeft(2,2));
+    await setup({bases:[0,0,0]});await pitch({kind:'take'},9,null,tx,ty);
+    for(const p of [A,B]){
+      const r=(await state(p)).r;
+      assert.equal(r.pitchCall.close,true,`Borderline pitch ${tx},${ty} is offered`);
+      assert.equal(r.held,true,`Borderline pitch ${tx},${ty} keeps the 5 second offer`);
+    }
+    for(const p of [A,B])await p.evaluate(()=>__dbg.reviewOfferExpire());
+    for(const p of [A,B])await p.waitForFunction(()=>__dbg.review().offerClosed||document.querySelector('#pitch-review-request').hidden,null,{timeout:10000});
+  }
+  console.log('Clear pitches: no offer, no hold. Borderline pitches (3.4 cm band): offered');
   await setup({bases:[0,0,0]});await pitch({kind:'miss'},9);
   assert.equal((await state(A)).r.pitchCall,undefined,'Swinging strikes cannot be challenged');
   await setup({bases:[0,0,0]});await pitch({kind:'take',hbp:true},9);
   assert.equal((await state(A)).r.pitchCall,undefined,'Hit by pitch is excluded');
-  await setup({bases:[0,0,0]});await pitch({kind:'take'},9,null,2.1,.1);
+  await setup({bases:[0,0,0]});await pitch({kind:'take'},9,null,1.05,.1);
   await A.waitForFunction(()=>!document.querySelector('#pitch-review-request').hidden);
   for(const p of [A,B])await p.evaluate(()=>__dbg.reviewOfferExpire());
   await A.waitForFunction(()=>document.querySelector('#pitch-review-request').hidden);

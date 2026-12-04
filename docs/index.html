@@ -4281,14 +4281,18 @@ function recordOnlineRace(kind,run,tag,initial,base){
   }
   return initial;
 }
+/* 際どい投球：ゾーンの端の内外約3.4cm（正規化座標で max(|tx|,|ty|) が0.9〜1.1） */
+function pitchIsClose(tx,ty){return Math.abs(Math.max(Math.abs(tx),Math.abs(ty))-1)<=.1+1e-9;}
 function recordOnlinePitch(initial){
   const ctx=onlineReview.ctx;if(!online||!onlineReview.pitchEnabled||!ctx||onlineReview.replaying)return;
   const [tx,ty]=ball.T,bat=ctx.half%2?'away':'home';
-  const decision=onlineReview.pitchRules?pitchReviewDecision(ctx.seed,tx,ty,initial):{close:false,truth:initial};
+  // チャレンジの対象は、際どい投球だけ。ほかの球は、再判定しても結果が変わらないので、毎回ボタンを出して5秒待たせない
+  if(!pitchIsClose(tx,ty))return;
+  const decision=onlineReview.pitchRules?pitchReviewDecision(ctx.seed,tx,ty,initial):{close:true,truth:initial};
   ctx.pitchCall={kind:'pitch',tx,ty,initial,...decision,eligible:initial?bat:(bat==='home'?'away':'home')};
 }
 function pitchReviewDecision(seed,tx,ty,initial){
-  const close=Math.abs(Math.max(Math.abs(tx),Math.abs(ty))-1)<=.1+1e-9;
+  const close=pitchIsClose(tx,ty);
   const flip=close&&withSeed((seed^0x5eeda11)>>>0,()=>Math.random()<.5);
   return {close,truth:flip?!initial:initial};
 }
