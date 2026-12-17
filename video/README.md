@@ -70,11 +70,15 @@ npm run studio           # 画面で確認しながら直す（Remotion Studio�
 
 ## GitHub Actions
 
-`.github/workflows/tiktok-videos.yml`
+`.github/workflows/tiktok-videos.yml`（実行環境は `ubuntu-24.04` に固定。`ubuntu-latest` が 26.04 になり、ブラウザの導入が失敗する例があるため）
 
-- 自動：毎週日曜 21:43（日本時間）に、**翌週**の7本を作る。
-- 手動：Actions →「TikTok videos (weekly)」→ Run workflow。`week`（例 `2026-W45`）・`only`（例 `1,3`）を指定できる。
-- 結果：実行ページの Artifacts「tiktok-<週>」（30日保存）。投稿文は、実行ページの Summary にも出る。
+- **自動**：**毎日** 21:43（日本時間）に起こす。`plan` ジョブが「作る週の7本が、すでにあるか」を見て、あれば何もせず終わる（容量を使わない）。
+  - 日曜 21:43 に動けば、**翌週（月〜日）の7本**を作る（これまでの「毎週日曜」と同じ）。
+  - 日曜に動かなかった（GitHub の定期実行は、遅れたり抜けたりする）ときは、翌日以降の実行が、**その週の7本**を作る（自己回復）。
+  - 背景：2026-11-03〜12-17 は、日曜の定期実行が一度も動かず、動画の在庫が切れた。
+- **手動**：Actions →「TikTok videos (weekly)」→ Run workflow。`week`（例 `2026-W45`）・`only`（例 `1,3`）を指定できる。
+  - 外部（さぼてんなど）から呼ぶとき：`POST /repos/saboten-apps/baseball/actions/workflows/tiktok-videos.yml/dispatches` に `{"ref":"main"}`（`week`・`only` は `inputs` に入れる）。`week` を省くと、7日後の週。
+- 結果：実行ページの Artifacts「tiktok-<週>」（30日保存）。`only` で一部だけ作ったものは「tiktok-<週>-only-<番号>」（自動の「作成済み」の数に入れない）。投稿文は、実行ページの Summary にも出る。
 - ゲームの `check.yml`（main への push・PR）とは別。動画の生成は、本番（GitHub Pages）に影響しない。
 
 ## 注意

@@ -4,10 +4,16 @@ name: TikTok videos (weekly)
 # 投稿はしない：動画・表紙・投稿文（posts.md / *.txt）を Artifact として置くだけ。
 # どこかの手順が失敗したら、そこで止まる（後の手順は実行しない）。
 # ゲーム本体はビルドして画面を撮るだけで、変更しない（docs/ には何も書かない）。
+#
+# 定期実行は「毎日」21:43（日本時間）に起こし、plan ジョブが「作る週の7本が、すでにあるか」を見て、あれば何もせず終わる。
+#   ・日曜 21:43 に動けば、翌週（月〜日）の7本を作る（これまでの「毎週日曜」と同じ）
+#   ・日曜に動かなかった（GitHub の定期実行は、遅れたり抜けたりする）ときは、翌日以降の実行が、その週の7本を作る（自己回復）
+#   ・2026-11-03〜12-17 は、日曜の定期実行が一度も動かず、動画の在庫が切れた。その対策
+# 手動で呼ぶには（さぼてん・外部から）： POST /repos/saboten-apps/baseball/actions/workflows/tiktok-videos.yml/dispatches  {"ref":"main"}
 on:
   schedule:
-    # 毎週 日曜 21:43（日本時間）＝ 日曜 12:43 UTC。翌週（月〜日）の分を作る
-    - cron: '43 12 * * 0'
+    # 毎日 21:43（日本時間）＝ 12:43 UTC
+    - cron: '43 12 * * *'
   workflow_dispatch:
     inputs:
       week:
@@ -21,14 +27,62 @@ on:
 
 permissions:
   contents: read
+  actions: read   # すでにある週の動画（Artifacts）を調べるため
 
 concurrency:
   group: tiktok-videos
   cancel-in-progress: false
 
 jobs:
+  # 作る週を決め、その週の7本がすでにあれば、render を飛ばす
+  plan:
+    # ubuntu-latest が 26.04 になり、ブラウザの導入が失敗する例がある（人生すごろく側 2026-11-15）。24.04 に固定する
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      week: ${{ steps.week.outputs.week }}
+      skip: ${{ steps.exists.outputs.skip }}
+    steps:
+      - name: 週を決める
+        id: week
+        env:
+          INPUT_WEEK: ${{ inputs.week }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -n "$INPUT_WEEK" ]; then
+            WEEK="$INPUT_WEEK"
+          elif [ "$EVENT" = "schedule" ]; then
+            # 定期実行：日本時間の「あす」が属する ISO 週（日曜の夜なら、翌週。月〜土の夜なら、その週＝抜けた分の補充）
+            WEEK=$(TZ=Asia/Tokyo date -d '+1 day' +%G-W%V)
+          else
+            # 手動で週を指定しないとき：翌週（日本時間で7日後）の ISO 週
+            WEEK=$(TZ=Asia/Tokyo date -d '+7 days' +%G-W%V)
+          fi
+          [[ "$WEEK" =~ ^[0-9]{4}-W[0-9]{2}$ ]] || { echo "週の形式が違う: $WEEK"; exit 1; }
+          echo "week=$WEEK" >> "$GITHUB_OUTPUT"
+          echo "週: $WEEK"
+
+      - name: その週の7本が、すでにあるか（定期実行のときだけ）
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          WEEK: ${{ steps.week.outputs.week }}
+        run: |
+          SKIP=false
+          if [ "$EVENT" = "schedule" ]; then
+            # 7本そろった成果物は tiktok-<週>。1本だけの試し（only）は別の名前なので、数えない。期限切れ（30日）のものも数えない
+            N=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=tiktok-$WEEK&per_page=20" --jq '[.artifacts[] | select(.expired == false)] | length')
+            echo "tiktok-$WEEK の成果物：${N}件"
+            [ "$N" -gt 0 ] && SKIP=true
+          fi
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+          if [ "$SKIP" = "true" ]; then echo "すでにあるので、作りません（$WEEK）" >> "$GITHUB_STEP_SUMMARY"; fi
+
   render:
-    runs-on: ubuntu-latest
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
       run:
@@ -49,21 +103,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-cjk-extra fonts-noto-color-emoji ffmpeg
           fc-cache -f
-
-      - name: 週を決める
-        id: week
-        env:
-          INPUT_WEEK: ${{ inputs.week }}
-        run: |
-          if [ -n "$INPUT_WEEK" ]; then
-            WEEK="$INPUT_WEEK"
-          else
-            # 翌週（日本時間で7日後）の ISO 週
-            WEEK=$(TZ=Asia/Tokyo date -d '+7 days' +%G-W%V)
-          fi
-          [[ "$WEEK" =~ ^[0-9]{4}-W[0-9]{2}$ ]] || { echo "週の形式が違う: $WEEK"; exit 1; }
-          echo "week=$WEEK" >> "$GITHUB_OUTPUT"
-          echo "週: $WEEK"
 
       # ゲームをビルドして、撮影用のテストページを作る（ゲームの tools/test と同じ手順）
       - name: ゲームをビルド
@@ -90,7 +129,7 @@ jobs:
       - name: 7本をレンダリング（失敗したら止まる）
         working-directory: video
         env:
-          WEEK: ${{ steps.week.outputs.week }}
+          WEEK: ${{ needs.plan.outputs.week }}
           ONLY: ${{ inputs.only }}
         run: |
           ARGS=(--week "$WEEK" --out "out/$WEEK")
@@ -98,11 +137,12 @@ jobs:
           npm run render:week -- "${ARGS[@]}"
 
       - name: 投稿文を、実行結果のページに表示
-        run: cat "video/out/${{ steps.week.outputs.week }}/posts.md" >> "$GITHUB_STEP_SUMMARY"
+        run: cat "video/out/${{ needs.plan.outputs.week }}/posts.md" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: tiktok-${{ steps.week.outputs.week }}
-          path: video/out/${{ steps.week.outputs.week }}
+          # 7本そろった成果物は tiktok-<週>。only で一部だけ作ったものは、別の名前（plan ジョブが「作成済み」と数えないように）
+          name: tiktok-${{ needs.plan.outputs.week }}${{ inputs.only != '' && format('-only-{0}', inputs.only) || '' }}
+          path: video/out/${{ needs.plan.outputs.week }}
           retention-days: 30
           if-no-files-found: error
