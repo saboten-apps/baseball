@@ -351,7 +351,7 @@ function nextHap() {
   const h = hapQ.shift();
   if (!h) { hapBusy = false; return; }
   hapBusy = true;
-  if (!hapEl) { hapEl = document.createElement('div'); hapEl.id = 'hap'; $('#stage').appendChild(hapEl); }
+  if (!hapEl) { hapEl = document.createElement('div'); hapEl.id = 'hap'; $('#lower').prepend(hapEl); }
   hapEl.innerHTML = '<b>' + h.n + '</b><span>' + h.d + '</span>';
   hapEl.classList.remove('show'); void hapEl.offsetWidth; hapEl.classList.add('show');
   if (h.say) say({ text: h.n + h.d, id: 'hap' }, 1);
@@ -732,7 +732,8 @@ const DIFF = [
   { name: '鬼', bat: 0.6, tsd: 0.55, chase: 0.4, pow: 6, fool: 0.55, spd: 9, wild: -0.05, zone: 0.58, edge: 0.75, center: 0.9 }
 ];
 let diffLv = 1;
-try { const v = Number(localStorage.getItem('yakyu-diff')); if (v >= 0 && v < DIFF.length) diffLv = v; } catch (e) {}
+// 未設定（null）を Number に渡すと 0＝「よわい」になるので、保存があるときだけ読む
+try { const s = localStorage.getItem('yakyu-diff'), v = s ? Number(s) : -1; if (Number.isInteger(v) && v >= 0 && v < DIFF.length) diffLv = v; } catch (e) {}
 function setDiff(i) { diffLv = i; try { localStorage.setItem('yakyu-diff', String(i)); } catch (e) {} }
 const cpuLv = () => story ? DIFF[1] : DIFF[diffLv];
 function cpuPitch() {
