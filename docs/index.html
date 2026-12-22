@@ -93,7 +93,10 @@ canvas { display: block; width: 100%; height: 100%; }
 @keyframes pop { 0% { opacity: 0; transform: scale(.7); } 12% { opacity: 1; transform: scale(1.08); } 24% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 #spd { position: absolute; top: 48px; right: 12px; font: 500 13px var(--f-num); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; pointer-events: none; }
 #spd:empty { display: none; }
-#hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 12px; color: var(--chalk); text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; padding: 0 12px; }
+/* 画面下の文字は、上から ハプニング → 実況 → 操作説明 の順に積む（何行になっても重ならない） */
+#lower { position: absolute; inset: 0 0 10px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; pointer-events: none; }
+#lower > * { flex: none; }
+#hint { box-sizing: border-box; width: 100%; min-height: 18px; line-height: 18px; text-align: center; font-size: 12px; color: var(--chalk); text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; padding: 0 12px; }
 
 #overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: rgba(6, 14, 12, .78); padding: 24px; }
 #overlay h1 { font: 400 clamp(30px, 9vw, 44px)/1.1 var(--f-disp); margin: 0; color: var(--lamp); text-wrap: balance; }
@@ -188,7 +191,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 }
 #goal .tired { color: var(--clay); }
 #goal .star { color: #ffc845; }
-#cmt { position: absolute; left: 12px; right: 12px; bottom: 34px; text-align: center; font: 700 14px/1.4 var(--f-body); color: #fff; background: rgba(6, 14, 12, .72); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; pointer-events: none; opacity: 0; transition: opacity .25s; }
+#cmt { box-sizing: border-box; width: calc(100% - 24px); text-align: center; font: 700 14px/1.4 var(--f-body); color: #fff; background: rgba(6, 14, 12, .72); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; pointer-events: none; opacity: 0; transition: opacity .25s; }
 #cmt.show { opacity: 1; }
 #bgmBtn { position: absolute; top: 84px; right: 12px; z-index: 5; font: 700 11px var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; min-height: 30px; }
 #bgmBtn.off { opacity: .55; }
@@ -209,8 +212,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .dice .f i.red { width: 17px; height: 17px; background: #d0302a; }
 
 /* ハプニング・固有スキルの告知 */
-#hap { position: absolute; left: 50%; top: 17%; transform: translate(-50%, -8px); max-width: 86%; padding: 8px 16px; border-radius: 12px; background: rgba(10, 20, 14, .82); border: 1px solid rgba(255, 220, 120, .6); color: #fff; text-align: center; pointer-events: none; z-index: 7; opacity: 0; transition: opacity .25s, transform .25s; }
-#hap.show { opacity: 1; transform: translate(-50%, 0); }
+#hap { position: relative; transform: translateY(-8px); max-width: 86%; padding: 8px 16px; border-radius: 12px; background: rgba(10, 20, 14, .82); border: 1px solid rgba(255, 220, 120, .6); color: #fff; text-align: center; pointer-events: none; z-index: 7; opacity: 0; transition: opacity .25s, transform .25s; }
+#hap.show { opacity: 1; transform: none; }
 #hap b { display: block; font-size: 17px; color: #ffd866; }
 #hap span { display: block; font-size: 12px; margin-top: 2px; }
 #stage.rain::after { content: ''; position: absolute; left: -20%; top: -40%; width: 140%; height: 180%; pointer-events: none; z-index: 3; opacity: .35;
@@ -274,9 +277,9 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 
 /* ハプニング */
 /* 能力の説明・ハプニング：投手（画面の上のほう）とストライクゾーンにかからないよう、ゾーンの下・実況（#cmt）の上に出す。背の低い画面だけは下に空きがないので、従来どおり上（投手の頭の下）に出す */
-#hap { top: auto; bottom: 96px; width: max-content; padding: 5px 12px; border-radius: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+#hap { width: max-content; padding: 5px 12px; border-radius: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
 #hap span { font-size: 11px; margin-top: 1px; }
-@media (max-height: 620px) { #hap { top: 112px; bottom: auto; } }
+@media (max-height: 620px) { #hap { position: absolute; top: 112px; } }
 #hap.alert { border-color: #ff9a5a; background: linear-gradient(180deg, rgba(60, 28, 14, .92), rgba(28, 14, 8, .92)); }
 #hapB { position: absolute; top: 90px; left: 12px; z-index: 5; font: 700 11px var(--f-body); color: #ffd866; background: rgba(40, 26, 6, .72); border: 1px solid rgba(255, 216, 102, .6); border-radius: 999px; padding: 5px 10px; pointer-events: none; }
 #hapB:empty { display: none; }
@@ -459,10 +462,9 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   <div id="stage">
     <canvas id="cv"></canvas>
     <div id="banner"><div class="t" id="bt"></div><div class="s" id="bs"></div></div>
-    <div id="cmt"></div>
     <button id="cmtBtn" aria-label="実況切り替え">実況 声</button>
     <button id="bgmBtn" aria-label="応援の音楽">♪ 応援 オン</button>
-    <div id="hint"></div>
+    <div id="lower"><div id="cmt"></div><div id="hint"></div></div>
     <div id="spd"></div>
     <button id="goalBtn" aria-label="試合の情報を開く・閉じる" aria-expanded="false" hidden>☰</button>
     <div id="goal"></div>
@@ -855,7 +857,7 @@ function nextHap() {
   const h = hapQ.shift();
   if (!h) { hapBusy = false; return; }
   hapBusy = true;
-  if (!hapEl) { hapEl = document.createElement('div'); hapEl.id = 'hap'; $('#stage').appendChild(hapEl); }
+  if (!hapEl) { hapEl = document.createElement('div'); hapEl.id = 'hap'; $('#lower').prepend(hapEl); }
   hapEl.innerHTML = '<b>' + h.n + '</b><span>' + h.d + '</span>';
   hapEl.classList.remove('show'); void hapEl.offsetWidth; hapEl.classList.add('show');
   if (h.say) say({ text: h.n + h.d, id: 'hap' }, 1);
@@ -1236,7 +1238,8 @@ const DIFF = [
   { name: '鬼', bat: 0.6, tsd: 0.55, chase: 0.4, pow: 6, fool: 0.55, spd: 9, wild: -0.05, zone: 0.58, edge: 0.75, center: 0.9 }
 ];
 let diffLv = 1;
-try { const v = Number(localStorage.getItem('yakyu-diff')); if (v >= 0 && v < DIFF.length) diffLv = v; } catch (e) {}
+// 未設定（null）を Number に渡すと 0＝「よわい」になるので、保存があるときだけ読む
+try { const s = localStorage.getItem('yakyu-diff'), v = s ? Number(s) : -1; if (Number.isInteger(v) && v >= 0 && v < DIFF.length) diffLv = v; } catch (e) {}
 function setDiff(i) { diffLv = i; try { localStorage.setItem('yakyu-diff', String(i)); } catch (e) {} }
 const cpuLv = () => story ? DIFF[1] : DIFF[diffLv];
 function cpuPitch() {
