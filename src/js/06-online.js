@@ -123,7 +123,7 @@ function openChannel(code, onReady) {
   ch.on('presence', { event: 'sync' }, onPresence);
   ch.subscribe(status => {
     if (onl.ch !== ch) return;
-    if (status === 'SUBSCRIBED') { ch.track({ side: onl.side }); if (onReady) onReady(); }
+    if (status === 'SUBSCRIBED') { ch.track({ side: onl.side, hapN: HAP.length }); if (onReady) onReady(); }
     else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
       overlay({ title: '接続できません', text: '通信状態を確認して、もう一度試してください。', b1: ['もどる', showOnlineMenu] });
     }
@@ -202,6 +202,7 @@ function onMsg(m) {
     return;
   }
   if (onl.finished && m.type !== 'bye') return;
+  if (m.type === 'stamp') { receiveStamp(m); return; }
   if(m.type==='review-ready'&&m.version===1){onlineReview.pitchEnabled=m.pitch===1;onlineReview.pitchRules=m.rules===2;onlineReview.skipEnabled=m.skip===1;if(!onlineReview.enabled){onlineReview.enabled=true;if(onl.side==='home')send('review-ready',{version:1,pitch:1,rules:2,skip:1});}return;}
   if(m.type.startsWith('review-')){handleReviewMessage(m);return;}
   if(onlineReview.enabled&&m.type!=='bye'&&m.reviewStamp!==undefined&&m.reviewStamp!==onlineReview.stamp)return;
@@ -219,8 +220,13 @@ function onMsg(m) {
   else if (m.type === 'sign') { if (mode === 'pit' && m.n === onl.pn) onl.oppSign = m.s || null; }   // a sign sent after this pitch was thrown is dropped
 }
 
+/* 相手の端末が知っているハプニングの数（在室情報に載る）。古い版は載せてこないので、最初の5種類だけにする */
+function guestHapN() {
+  const st = onl.ch ? onl.ch.presenceState() : {}, k = others()[0], v = k && st[k] && st[k][0] ? Number(st[k][0].hapN) : 0;
+  return clamp(Math.floor(v) || HAP_V1, HAP_V1, HAP.length);
+}
 /* the host picks the shared seed (used for the inning dice) and starts */
-function hostStart() { onl.seed = (Math.random() * 4294967296) >>> 0; onl.opts = Object.assign({}, OPT); send('start', { seed: onl.seed, opts: onl.opts, review:1 }); beginOnline(); }
+function hostStart() { onl.seed = (Math.random() * 4294967296) >>> 0; onl.opts = Object.assign({}, OPT, { hapN: guestHapN() }); send('start', { seed: onl.seed, opts: onl.opts, review:1 }); beginOnline(); }
 /* a pickoff thrown by the pitcher: the batter's device runs the same play */
 function onPickMsg(m) {
   if (!online) return;
@@ -231,7 +237,7 @@ function onPickMsg(m) {
 /* ---- game flow ---- */
 function beginOnline() {
   resetOnlineReview();
-  onl.started = true; online = true; story = null; match = null;
+  onl.started = true; online = true; story = null; match = null; derby = null;
   onl.finished = false; onl.rematch = { mine: false, theirs: false };
   resetOnlineBeast();
   onl.timeLeft = 3; onl.oppTime = false; timeOut = false;

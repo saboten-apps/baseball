@@ -90,6 +90,9 @@ async function playPA(p, errs, hitObj, label) {
     await p.click('#go2');
     if ((await p.textContent('#ot')) !== 'CPU対戦') throw new Error('CPU対戦画面が開かない');
     await p.click('#go4');
+    if ((await p.textContent('#ot')) !== 'ホームラン競争') throw new Error('ホームラン競争が開かない');
+    await p.click('#go5');
+    await p.click('#go5');
     if ((await p.textContent('#ot')) !== 'どうぶつベースボール') throw new Error('CPU対戦から戻れない');
 
     // オンライン対戦 -> もどる
