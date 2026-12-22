@@ -20,11 +20,11 @@ const S = {
     await t.js(START('away', 'home', 'away')); await t.skip(3); let first = true;
     for (let i = 0; i < 5; i++) {
       const side = i % 2 ? -1 : 1, end = Math.round((i + 1) * BAR / 2 * FPS) / FPS;
-      await t.js(READY + `;setTeam(pitcherF,'${T[i][0]}');fielderF.forEach(f=>setTeam(f,'${T[i][0]}'));nextAt=now_()+1.0`);
+      await t.js(READY + `;setTeam(pitcherF,'${T[i][0]}');fielderF.forEach(f=>setTeam(f,'${T[i][0]}'));fielderF.forEach(f=>{f.g.visible=false});nextAt=now_()+1.3`);
       if (first) { await t.roll(); first = false; } t.flash();
       await t.cap(await t.js(`ROSTER['${T[i][0]}'].name`), T[i][1]);
       const t0 = t.now(), D = (i === 4 ? L : end) - t0;
-      await t.shoot(D, x => HOLD([side * (1.9 - x * .9), 1.5 + x * .25, -14.9 - x * .35], [0, 1.45, -18.4], 40));
+      await t.shoot(D, x => HOLD([side * (1.5 - x * .9), 1.5 + x * .2, -14.3 - x * .3], [0, 1.5, -18.4], 40));
     }
   },
   async bat(t, L) {
@@ -34,7 +34,7 @@ const S = {
     await t.js("document.querySelector('#pvdot').style.display='none';resolve({kind:'play',q:.95,dir:20,ev:165,launch:16,dist:80,res:'ツーベース',bases:2,crit:true},ball.tgt.clone());document.body.classList.add('ban')"); t.flash(); await t.shoot(L - .58);
   },
   async pitch(t, L) {
-    await t.js(START('home', 'neko', 'kuma')); await t.skip(3); await t.js("clearPlay();phase='ready';hapQ.length=0;G.s=2;G.b=1;vanishArm=true;G.skill.vn=3;hud()"); await t.cap('はじいて、投げる！', '消える魔球'); await t.roll();
+    await t.js(START('home', 'neko', 'kuma')); await t.skip(3); await t.js("clearPlay();phase='ready';hapQ.length=0;G.s=2;G.b=1;vanishArm=true;G.skill.vn=3;hud();document.querySelector('#cmt').classList.remove('show')"); await t.cap('はじいて、投げる！', '消える魔球'); await t.roll();
     const P = await t.js("(()=>{const r=cv.getBoundingClientRect(),v=zoneToWorld(.55,.6).project(camera);return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]})()");
     const at = u => [P[0] - 40 + 40 * u, P[1] + 190 - 190 * u], ev = (k, u) => { const [x, y] = at(u); return `cv.dispatchEvent(new PointerEvent('${k}',{clientX:${x},clientY:${y},pointerId:1,bubbles:true}));{const d=document.querySelector('#pvdot').style;d.display='${k === 'pointerup' ? 'none' : 'block'}';d.left='${x}px';d.top='${y}px'}`; };
     await t.js(ev('pointerdown', 0)); await t.shoot(.2);
@@ -54,25 +54,25 @@ const S = {
   async nap(t, L) {
     await t.js(START('away', 'usagi', 'kuma')); await t.skip(3); await t.js(READY + ";G.hap={t:'nap',inn:G.inning,left:2}"); await t.skip(.5);
     await t.js("launchBall({key:'str',speed:140,tx:0,ty:0});ball.start-=ball.dur-.02;resolve({kind:'play',q:.7,dir:1,ev:130,launch:42,dist:84,res:'フライアウト',bases:0},ball.tgt.clone());play.roll.set(0,0,-3)"); await t.cap('センターが居眠り…');
-    await t.skip(await t.js('play.T-.75')); await t.roll(); await t.shoot(L, x => HOLD([3.4 - x * .5, 1.9, -89.4], [.2, 1.1, -95], 46));
+    await t.skip(await t.js('play.T-.75')); await t.js('{const u=updateHapFx;updateHapFx=(n,d)=>{u(n,d);hapFx.zzz.position.set(1.05,2.1+Math.sin(n*3)*.12,-95);hapFx.zzz.scale.setScalar(1.5)}}'); await t.roll(); await t.shoot(L, x => HOLD([1.9 - x * .4, 1.7, -90.6], [.35, 1.25, -95], 42));
   },
   async yarn(t, L) {
-    await t.js(START('away', 'usagi', 'neko')); await t.skip(3); await t.js(READY + ";G.hap={t:'yarn',inn:G.inning,left:2}"); await t.skip(1.2); await t.cap('毛糸玉に夢中！'); await t.roll();
-    await t.shoot(L, x => `fielderF.forEach(f=>setFace(f,'joy'));{const y=hapFx.yarn.position;window.__hold={p:[y.x*.6,2.6,y.z+13],l:[y.x*.8,1.2,y.z],f:44}}`);
+    await t.js(START('away', 'usagi', 'neko')); await t.skip(3); await t.js(READY + ";G.hap={t:'yarn',inn:G.inning,left:2}"); await t.js("fielderFace=()=>'joy';window.__y0=now_()+1.2;{const u=updateHapFx;updateHapFx=(n,d)=>{u(n,d);const x=n-window.__y0;hapFx.yarn.position.set(7.6+x*3.6,.6,-34.6);hapFx.yarn.scale.setScalar(1.15);hapFx.yarn.material.rotation=-x*7}}"); await t.skip(1.2); await t.cap('毛糸玉に夢中！'); await t.roll();
+    await t.shoot(L, x => HOLD([8.4 + x * .4, 1.7, -30.2], [9.5, 1.3, -37], 42));
   },
   async brawl(t, L) {
-    await t.js(START('away', 'kuma', 'home')); await t.skip(3); await t.js(READY + ";G.hbp={};{const P=curPitcher();G.hbp[P.team+':'+P.name]=1}launchBall({key:'str',speed:140,tx:-1.8,ty:0});ball.start-=ball.dur;resolve({kind:'take',hbp:true},ball.tgt.clone())"); await t.skip(1.15); await t.cap('まさかの、乱闘！'); await t.roll(); await t.shoot(L);
+    await t.js(START('away', 'kuma', 'home')); await t.skip(3); await t.js(READY + ";G.hbp={};{const P=curPitcher();G.hbp[P.team+':'+P.name]=1}launchBall({key:'str',speed:140,tx:-1.8,ty:0});ball.start-=ball.dur;resolve({kind:'take',hbp:true},ball.tgt.clone())"); await t.skip(1.15); await t.cap('まさかの、乱闘！'); await t.roll(); await t.shoot(L, x => HOLD([0, 3.4 - x * .3, 8.2 - x * .7], [0, 1.5, -1], 48));
   },
   async story(t, L) {
     await t.p.evaluate(async () => { const d = document.createElement('div'); d.id = 'pvs'; d.style.cssText = 'position:fixed;inset:0;z-index:90;background:#06100d;display:grid;grid-template-rows:repeat(3,1fr);gap:5px;overflow:hidden';
-      for (const n of ['everyday', 'rescue', 'lab']) { const w = document.createElement('div'); w.style.cssText = 'overflow:hidden;position:relative'; const im = new Image(); im.src = 'story/' + n + '.webp'; im.style.cssText = 'width:100%;height:100%;object-fit:cover'; await im.decode(); w.append(im); d.append(w); } document.body.append(d);
+      for (const n of ['everyday', 'rescue', 'lab']) { const w = document.createElement('div'); w.style.cssText = 'overflow:hidden;position:relative'; const im = new Image(); im.src = 'story/' + n + '.webp'; im.style.cssText = 'width:100%;height:100%;object-fit:cover;transform-origin:' + (n === 'rescue' ? '100% 45%' : '50% 50%'); await im.decode(); w.append(im); d.append(w); } document.body.append(d);
       document.querySelector('#pvcap').style.top = '60%'; });
     await t.js('phase="idle"'); await t.roll(); let c = false;
-    const k = (x) => `[...document.querySelectorAll('#pvs>div')].forEach((w,i)=>{const u=Math.max(0,Math.min(1,(${x}-i*BARQ)/.25)),e=1-(1-u)**3;w.style.transform='translateX('+(1-e)*(i%2?-110:110)+'%)';w.firstChild.style.transform='scale('+(1.18-.03*${x})+')'})`.replace('BARQ', String(BAR / 4));
+    t.flash(); const k = (x) => `[...document.querySelectorAll('#pvs>div')].forEach((w,i)=>{const u=Math.max(0,Math.min(1,(${x}-i*BARQ+(i?0:1))/.25)),e=1-(1-u)**3;w.style.transform='translateX('+(1-e)*(i%2?-110:110)+'%)';w.firstChild.style.transform='scale('+((i===1?1.5:1.18)-.03*${x})+')'})`.replace('BARQ', String(BAR / 4));
     await t.shoot(BAR * .75, x => k(x)); await t.cap('全10話のストーリー', '仲間と、自分たちの明日を選ぶ'); await t.shoot(L - Math.round(BAR * .75 * FPS) / FPS, x => k(x + BAR * .75));
   },
   async online(t, L) {
-    await t.js("onl.ch={send(){},presenceState:()=>({})};onl.side='home';onl.code='1234';onl.opts={dice:false,hap:false,trait:false,skill:true};beginOnline()"); await t.skip(3); await t.js(READY + ";phase='ready';hud()");
+    await t.js("onl.ch={send(){},presenceState:()=>({})};onl.side='home';onl.code='1234';onl.opts={dice:false,hap:false,trait:false,skill:true};beginOnline()"); await t.skip(3); await t.js(READY + ";phase='ready';hud();document.querySelector('#cmt').classList.remove('show')");
     await t.p.addStyleTag({ content: '.stamp{top:31%!important;font-size:21px!important;padding:8px 18px 8px 10px!important}.stamp img{width:42px!important;height:42px!important}.stamp b{font-size:32px!important}#stampMe{top:41%!important}' });
     await t.cap('友だちと、対戦！', '応援スタンプも送れる'); await t.roll(); await t.shoot(.45); await t.js("receiveStamp({i:4})"); await t.shoot(.75); await t.js('sendStamp(1)');
     await t.shoot(.35); await t.js("pending={key:'sli',speed:128,tx:.4,ty:.2};phase='deliver';deliverStart=now_()"); await t.shoot(L - 1.55);
@@ -83,7 +83,7 @@ const S = {
   },
   async end(t, L) {
     await t.js(START('away', 'home', 'away')); await t.skip(3); await t.js(READY + ";document.querySelector('#stage').style.filter='saturate(1.1)'");
-    await t.p.evaluate(() => { const d = document.createElement('div'); d.id = 'pve'; d.innerHTML = '<style>#pve{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(#06100d88,#06100d33 40%,#06100dbb);font-family:"Zen Kaku Gothic New";color:#fff;text-align:center}#pve .i{display:flex;gap:9px}#pve .i span{width:64px;height:64px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center}#pve img{width:52px}#pve h1{margin:0;font-weight:900;font-size:66px;line-height:1.08;color:#ffd23f;-webkit-text-stroke:12px #4a2a0c;paint-order:stroke fill}#pve p{margin:0;font-weight:900;font-size:25px;-webkit-text-stroke:6px #10231b;paint-order:stroke fill}#pve .u{font-family:"Zen Kaku Gothic New";font-weight:700;font-size:22px;background:#fffdf6;color:#10231b;border-radius:999px;padding:9px 22px}</style><div class="i"></div><h1>どうぶつ<br>ベースボール</h1><p>スマホのブラウザで、<br>無料ですぐ遊べる</p><div class="u">baseball.umimachilab.com</div>'; document.body.append(d); });
+    await t.p.evaluate(() => { const d = document.createElement('div'); d.id = 'pve'; d.innerHTML = '<style>#pve{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(#06100d88,#06100d33 40%,#06100dbb);font-family:"Zen Kaku Gothic New";color:#fff;text-align:center}#pve .i{display:flex;gap:9px}#pve .i span{width:64px;height:64px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center}#pve img{width:52px}#pve h1{margin:0;font-weight:900;font-size:62px;line-height:1.08;color:#ffd23f;-webkit-text-stroke:12px #4a2a0c;paint-order:stroke fill}#pve p{margin:0;font-weight:900;font-size:25px;-webkit-text-stroke:6px #10231b;paint-order:stroke fill}#pve .u{font-family:"Zen Kaku Gothic New";font-weight:700;font-size:22px;background:#fffdf6;color:#10231b;border-radius:999px;padding:9px 22px}</style><div class="i"></div><h1>どうぶつ<br>ベースボール</h1><p>スマホのブラウザで、<br>無料ですぐ遊べる</p><div class="u">baseball.umimachilab.com</div>'; document.body.append(d); });
     await t.js("TEAM_ORDER.forEach(k=>{const s=document.createElement('span');s.style.background=TEAM_COL[k][0];const i=new Image();i.src=teamIcon(k);s.append(i);document.querySelector('#pve .i').append(s)})");
     await t.js('celebrate(now_()+.1,16)'); await t.roll(); t.flash();
     const pop = (sel, at) => x => `{const u=Math.max(0,Math.min(1,(${x}-${at})/.3)),e=u<1?1-Math.pow(1-u,3)*(1-.9*Math.sin(u*3.14)):1;document.querySelectorAll('${sel}').forEach(n=>{n.style.opacity=u;n.style.transform='scale('+(.4+.6*e)+')'})}`;

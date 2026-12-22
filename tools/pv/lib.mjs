@@ -12,7 +12,7 @@ function pvPage() {
   rep('renderer.setPixelRatio(Math.min(DEV_DPR, MOBILE ? 1.25 : 1.5));', 'renderer.setPixelRatio(1.75);{const r=renderer.render.bind(renderer);renderer.render=(...a)=>{if(!window.__noDraw)r(...a);};}');
   rep('antialias: !MOBILE && DEV_DPR < 2,', 'antialias: true,');
   rep('degraded = LITE;', 'degraded = true;');
-  rep('window.__dbg.derby=()=>', `window.__pv=code=>eval(code);window.__log=[];
+  rep('window.__dbg.derby=()=>', `window.__pv=code=>eval(code);fwPts.material.toneMapped=false;window.__log=[];
 {const L=(k,v)=>window.__log.push({t:performance.now()/1000,k,...v});let busy=0;
 cmtPlayFile=id=>{L('voice',{id});busy=now_()+1.6;return true;};cmtBusy=()=>now_()<busy;
 playRec=(n,vol)=>{L('sfx',{n,vol});return true;};
@@ -37,12 +37,12 @@ const CLOCK = () => {
   window.__skip = s => { window.__noDraw = true; for (let i = 0; i < s * 30; i++) window.__step(1000 / 30); window.__noDraw = false; };
 };
 export const CSS = `
-body, #app { background: #06100d !important; } #app { padding: 0 !important; gap: 0 !important; max-width: none !important; width: 100vw !important; height: 100vh !important; }
+body, #app { background: #06100d !important; } body { margin: 0 !important; padding: 0 !important; } #app { position: fixed !important; inset: 0; box-sizing: border-box; margin: 0 !important; padding: 0 !important; gap: 0 !important; max-width: none !important; width: 100vw !important; height: 100vh !important; }
 body:not(.ui) .board, body:not(.ui) .ctl { display: none !important; } #stage { border: 0 !important; border-radius: 0 !important; }
-#cmtBtn, #bgmBtn, #goalBtn, #hapB, #hint, #stampBtn { display: none !important; } #lower { bottom: 70px !important; } #cmt { font-size: 17px !important; width: auto !important; max-width: 90%; }
+#cmtBtn, #bgmBtn, #goalBtn, #hapB, #hint, #stampBtn, #spd { display: none !important; } #lower { bottom: 70px !important; } #cmt { font-size: 17px !important; width: auto !important; max-width: 90%; }
 #overlay[hidden] { display: none !important; }
 body:not(.ban) #banner { display: none !important; } #banner { top: 30% !important; }
-body.ui #app { padding: 10px !important; gap: 8px !important; }
+body.ui #app { padding: 10px !important; gap: 8px !important; } body.ui #acts, body.ui #menuBtn { display: none !important; } body.ui .dice-panel { zoom: 1.45; margin-bottom: 14px; } body.ui #pvcap { top: 40%; }
 #pvcap { position: fixed; left: 0; right: 0; top: 7.5%; z-index: 99; text-align: center; pointer-events: none; color: #fff; font-family: 'Zen Kaku Gothic New'; font-weight: 900; }
 #pvcap b { display: block; font-size: 42px; line-height: 1.2; font-weight: 900; color: #fff; -webkit-text-stroke: 9px #10231b; paint-order: stroke fill; letter-spacing: .02em; }
 #pvcap small { display: inline-block; margin-top: 8px; font-size: 18px; font-weight: 700; color: #10231b; background: #ffd23f; border-radius: 999px; padding: 4px 16px; }

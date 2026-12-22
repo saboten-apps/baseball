@@ -39,7 +39,7 @@ for at, left, e, name in sorted(ev, key=lambda x: x[0]):
     elif k == 'thud': put(fx, whoosh(.18, 60, 400), at, .8)
     elif k == 'voice' and name not in ('teams', 'story', 'end', 'online'):
         p = D('audio/%s.mp3' % e['id']); 
-        if not os.path.exists(p): continue
+        if not os.path.exists(p) or e['id'].startswith('first'): continue   # 「第一球、投げた」は長くて好プレーの声を消す
         v = load(p); 
         if at - last < .1 or left < .55: continue                 # 前の声と重ねない・場面の終わりぎわは鳴らさない
         put(vo, v, at, 1.15); last = at + len(v) / SR; used.append((round(at, 2), round(len(v) / SR, 2), e['id'], name))
