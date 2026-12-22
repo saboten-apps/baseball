@@ -4,7 +4,7 @@ function makePlay(c, C, now) {
   const th = c.dir * D2R, hx = Math.sin(th), hz = -Math.cos(th);
   const grounder = c.launch < 5, isOut = c.kind === 'play' && c.bases === 0, hr = c.bases === 4, foul = c.kind === 'foul';
   const fd = foul ? 999 : fenceDist(hx, hz);
-  let dd = Math.min(c.dist, 135);
+  let dd = Math.min(c.dist, derby ? 175 : 135);
   if (grounder && isOut) dd = Math.min(dd, rnd(24, 34));
   else if (grounder && !isOut) dd = Math.max(dd, rnd(42, 54));   // ゴロヒットは内野を抜けて転がる
   if (isOut && !grounder) dd = Math.min(dd, fd - 5);
@@ -131,9 +131,10 @@ function updateFaces(now, k) {
   if (fight) { brawlCloud.material.rotation = Math.sin(now * 9) * 0.15; const s = 3.4 + Math.sin(now * 21) * 0.3; brawlCloud.scale.set(s, s, 1); brawlCloud.position.set(Math.sin(now * 17) * 0.12, 1.2 + Math.sin(now * 13) * 0.1, -0.8); }
 }
 function updateFielders(now, k) {
+  const nap = napping(), lookYarn = hapFx.k > 0.5 && hapOn('yarn') && !play;
   const ready = phase === 'fly' || phase === 'deliver' || (phase === 'wait' && k > 0.6) ? 1 : 0.3;
   fielderF.forEach((f, i) => {
-    let x = FPOS[i][0], z = FPOS[i][1], yaw = Math.atan2(-x, -z), mv = 0, reach = 0, rd = ready, spU = null;
+    let x = FPOS[i][0], z = FPOS[i][1], yaw = lookYarn && i < 4 ? Math.atan2(hapFx.yarn.position.x - x, hapFx.yarn.position.z - z) : Math.atan2(-x, -z), mv = 0, reach = 0, rd = ready, spU = null;
     const bk = brawlK(now);
     if (bk > 0) {                                              // 乱闘：みんな本塁に集まってもみ合う
       const a = i / FPOS.length * 6.283 + 0.4, r = 1.1 + 0.45 * (i % 3), tx = Math.sin(a) * r, tz = -0.8 + Math.cos(a) * r, e = easeOut(bk);
@@ -159,7 +160,7 @@ function updateFielders(now, k) {
         }
       } else yaw = Math.atan2(BASE_PT[targetBase].x - x, BASE_PT[targetBase].z - z);
     } else
-    if (play) {
+    if (play && !(nap && i === NAP_I)) {
       rd = 0.5;
       if (play.bi === i) {
         const u = (now - play.start - 0.12) / play.T;
@@ -178,6 +179,7 @@ function updateFielders(now, k) {
     }
     let J = squashJ(fielderJ(x, z, yaw, now * 11 + i * 1.7, mv, rd, reach), 0);
     if (spU !== null) J = superPose(J, play.sp, spU, x, z, yaw);
+    else J = hapPose(J, i, x, z, yaw, now);
     poseFig(f, J, yaw, yaw);
     faceFor(f, fielderFace(i, k), now);
   });
@@ -381,12 +383,14 @@ function update(now, dt) {
   }
   const gb = giantActive() && phase !== 'idle' ? 1 : 0;
   batG.scale.set(1 + gb * 1.6, 1 + gb * 0.55, 1 + gb * 1.6);
+  updateHapFx(now, dt);
   updateFielders(now, k);
   updateFaces(now, k);
   updateRunAnim(now);
   updateRunning(now);
   refreshAct();
   updateBall(now, dt, pj);
+  updateHapBird(now);
   updateFx(now);
   updateShow(now, dt);
   updateCamera(now, dt);
@@ -598,7 +602,7 @@ function frame() {
     if (swing) swing.time += d;
   }
   if (phase === 'wait' && timeOut && !online) nextAt = Math.max(nextAt, now + 1.0);   // タイム中は投げない
-  if (phase === 'wait' && now >= nextAt) { if (!tryCpuPickoff(now)) cpuPitch(); }
+  if (phase === 'wait' && now >= nextAt) { if (derby) derbyPitch(); else if (!tryCpuPickoff(now)) cpuPitch(); }
   else if (phase === 'pick') stepPickoff(now);
   else if (phase === 'deliver' && now >= deliverStart + DELIVER) { const p = pending; pending = null; launchBall(p); }
   else if (phase === 'fly' && ball) stepFly(now);

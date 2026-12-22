@@ -29,6 +29,7 @@ $('#goalBtn').addEventListener('click', () => setGoalOpen(!$('#goal').classList.
 function updateGoal() {
   const el = $('#goal');
   const idle = !G || phase === 'idle';
+  updateStampBtn();
   $('#goalBtn').hidden = idle;
   if (idle) { el.innerHTML = ''; setGoalOpen(false); goalWasIdle = true; return; }
   if (goalWasIdle && story) setGoalOpen(true, 4000);
@@ -39,6 +40,7 @@ function updateGoal() {
       + (onl.beast.home || onl.beast.away ? '<br>野性解放：' + ['home', 'away'].filter(s => onl.beast[s]).map(teamName).join('・') : '') + '<br>' + rosterLines();
     return;
   }
+  if (derby) { el.textContent = 'ホームラン競争　' + ROSTER[derby.team].name + '　' + derby.hr + '本' + (derby.best ? '　最長 ' + derby.best + 'm' : ''); return; }
   if (match) { el.innerHTML = 'CPU対戦 vs ' + ROSTER[match.opp].name + '（' + DIFF[diffLv].name + '）・' + (mode === 'bat' ? '攻撃中' : '守備中') + '<br>' + rosterLines(); return; }
   let s = '';
   if (story) {
@@ -222,7 +224,7 @@ function idle() { resetBeastEffects(); pausedAt = 0; clearPlay(); brawl = null; 
 /* ---- menu / free play / story flow ---- */
 function showMenu() {
   if (onl.ch || online) leaveRoom();
-  finishStoryEnding(); closeMascotGallery(); storyVisual(null); story = null; storySession = null; match = null; idle();
+  finishStoryEnding(); closeMascotGallery(); storyVisual(null); story = null; storySession = null; match = null; derby = null; idle();
   $('.seg').hidden = true; $('#menuBtn').hidden = true;
   const done = loadProgress();
   overlay({
@@ -244,7 +246,9 @@ const GUIDE = [
   ['遊び方 ③ 技・ギミック',
     '・「会心の一振り」はミート幅と飛距離アップ、「消える魔球」は球が途中で消えます\n' +
     '・「代打の切り札」「守護神」は1試合に1回ずつ、ここぞの場面で使えます\n' +
-    '・奇数回のサイコロ、回の頭のハプニング、どうぶつ固有スキルは「設定」でオン・オフできます']
+    '・奇数回のサイコロ、回の頭のハプニング、どうぶつ固有スキルは「設定」でオン・オフできます\n' +
+    '・「CPU対戦」の中に、10球の「ホームラン競争」があります\n' +
+    '・オンライン対戦では、右上の「スタンプ」で相手に気持ちを送れます']
 ];
 function showGuide(i, back) {
   i = i || 0; back = back || showMenu;
@@ -258,7 +262,7 @@ function showGuide(i, back) {
 function showSettings() {
   const row = (k, name, sub) => [name + '：' + (OPT[k] ? 'オン' : 'オフ') + '\n' + sub, () => { OPT[k] = !OPT[k]; saveOpt(); showSettings(); }];
   overlay({ title: '設定', plain: true, text: '次の試合から反映されます。オンライン対戦は部屋を作った人の設定になります。',
-    b1: row('dice', 'サイコロ', '奇数の回に攻撃側が振る'), b2: row('hap', 'ハプニング', '風・雨・ウェーブ・照明トラブル'),
+    b1: row('dice', 'サイコロ', '奇数の回に攻撃側が振る'), b2: row('hap', 'ハプニング', '風・雨・居眠り・小鳥など9種類'),
     b3: row('trait', 'どうぶつ固有スキル', 'チームごとの特性'), b4: row('skill', '技', '会心の一振り・消える魔球'), b5: ['クレジット', showCredits], b6: ['もどる', showMenu] });
 }
 /* クレジット（素材の出どころ。README と同じ内容） */
@@ -268,7 +272,7 @@ function showCredits() {
     b1: ['もどる', showSettings] });
 }
 function startFree() {
-  story = null; match = null;
+  story = null; match = null; derby = null;
   $('.seg').hidden = false; $('#menuBtn').hidden = false;
   setMode(mode);
 }
@@ -277,7 +281,7 @@ let match = null;   // { side: 'home'|'away'（自分が後攻か先攻か）, m
 function showCpuMenu() {
   overlay({ title: 'CPU対戦', text: '9回までの試合。表と裏で、打つのと投げるのを交代します。同点なら12回まで延長。（いまのCPU：' + DIFF[diffLv].name + '）',
     b1: ['先攻で試合', () => pickTeam('away')], b2: ['後攻で試合', () => pickTeam('home')],
-    b3: ['練習（打つだけ／投げるだけ）', startFree], b4: ['もどる', showMenu] });
+    b3: ['練習（打つだけ／投げるだけ）', startFree], b4: ['ホームラン競争（10球）', () => showDerbyMenu(0)], b5: ['もどる', showMenu] });
 }
 /* 自分のチームを選ぶ（相手はほかの4チームからランダム）→ CPUの強さ → 試合開始 */
 const TEAM_ORDER = ['home', 'away', 'neko', 'usagi', 'kuma'];
@@ -305,7 +309,7 @@ function matchRole() {
 }
 function matchHint() { return mode === 'bat' ? '投手が投げたら、ボールが通る位置をタップして打つ' : '弾く向きで球種が決まる。指を離した位置がコース、弾く速さが球速'; }
 function startMatch(side, mine) {
-  audioInit(); story = null; mine = mine || 'home';
+  audioInit(); story = null; derby = null; mine = mine || 'home';
   const opps = TEAM_ORDER.filter(t => t !== mine);
   match = { side, mine, opp: opps[Math.floor(Math.random() * opps.length)], score: { home: 0, away: 0 }, half: 0 };
   newGame(); G.maxHalf = 18; G.skill = opt('skill') ? { crit: 3, vn: 3 } : { crit: 0, vn: 0 };

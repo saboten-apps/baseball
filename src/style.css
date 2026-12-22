@@ -66,7 +66,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
 #overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: rgba(6, 14, 12, .78); padding: 24px; }
 #overlay h1 { font: 400 clamp(30px, 9vw, 44px)/1.1 var(--f-disp); margin: 0; color: var(--lamp); text-wrap: balance; }
-#overlay p { margin: 0; max-width: 30ch; color: var(--chalk); }
+#overlay p { white-space: pre-line; margin: 0; max-width: 30ch; color: var(--chalk); }
 #overlay[hidden] { display: none; }
 #ospk { font: 700 13px var(--f-body); color: #fff; background: var(--clay); border-radius: 999px; padding: 4px 12px; }
 #ospk:empty { display: none; }
@@ -190,7 +190,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .seg[hidden] { display: none; }
 /* メニュー類が開いている間は試合用の表示をしまって、画面いっぱいに */
 #app.ov .board, #app.ov .ctl { display: none; }
-#app.ov #cmtBtn, #app.ov #bgmBtn, #app.ov #goal, #app.ov #goalBtn, #app.ov #spd, #app.ov #hapB, #app.ov #cmt, #app.ov #hint, #app.ov #hap { visibility: hidden; }
+#app.ov #cmtBtn, #app.ov #bgmBtn, #app.ov #goal, #app.ov #goalBtn, #app.ov #spd, #app.ov #hapB, #app.ov #cmt, #app.ov #hint, #app.ov #hap, #app.ov #stampBtn, #app.ov #stampTray, #app.ov .stamp { visibility: hidden; }
 
 #overlay { background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(6, 14, 12, .5), rgba(6, 14, 12, .93) 78%); gap: 16px; }
 #overlay.clear { background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(6, 14, 12, .15), rgba(6, 14, 12, .75) 80%); }
@@ -394,3 +394,14 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 #story-movie button { min-height: 44px; padding: 10px 13px; font: 500 14px/1.5 var(--f-body); }
 #story-movie button[hidden] { display: none; }
 @media (max-height: 470px) { #story-movie { justify-content: flex-start; } }
+
+/* 応援スタンプ（オンライン） */
+#stampBtn { position: absolute; top: 120px; right: 12px; z-index: 5; font: 700 12px var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; min-height: 36px; }
+#stampBtn[hidden], #stampTray[hidden] { display: none; }
+#stampTray { position: absolute; top: 162px; right: 12px; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-radius: 14px; background: rgba(6, 14, 12, .9); border: 1px solid var(--line); }
+#stampTray button { font: 700 13px var(--f-body); color: var(--chalk); background: rgba(255, 255, 255, .08); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; min-height: 44px; white-space: nowrap; }
+.stamp { position: absolute; top: 50px; z-index: 4; display: flex; align-items: center; gap: 5px; padding: 5px 12px 5px 6px; border-radius: 999px; background: #fffdf6; color: #2b1d16; font: 700 14px var(--f-body); box-shadow: 0 4px 12px rgba(0, 0, 0, .4); pointer-events: none; opacity: 0; transform: scale(.6); transition: opacity .2s, transform .2s; }
+.stamp.show { opacity: 1; transform: none; }
+.stamp img { width: 28px; height: 28px; } .stamp b { font-size: 20px; }
+#stampYou { left: 12px; } #stampMe { right: 12px; top: 164px; opacity: 0; }
+#stampMe.show { opacity: .92; }

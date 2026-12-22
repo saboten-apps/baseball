@@ -258,6 +258,7 @@ function actOptions() {
   if (!G) return [];
   if (play && play.pend) return play.pend.opts.map(x => ['thr' + x.b, x.name + '\n' + x.sub + ' ' + (x.p >= 0.7 ? '◎' : x.p >= 0.5 ? '○' : '△')]);   // スロー中：送球先
   const o = [];
+  if (derby) return o;
   if (story && story.beast && storySession && storySession.beastLeft && (phase === 'wait' || phase === 'ready')) o.push(['beast', 'ビーストモード 1']);
   if (mode === 'bat') {
     if (phase === 'wait') {
@@ -290,7 +291,7 @@ function refreshAct() {
     b.className = 'chip' + (/^(crit|vn|closer|ph|beast)$/.test(k) ? ' sp' : '') + (armed(k) ? ' on' : ''); b.dataset.k = k; b.textContent = label;
     el.appendChild(b);
   });
-  if (mode === 'bat' && phase === 'wait') setHint(timeOut ? 'タイム中。作戦をゆっくり選んで「プレイ再開」' : stealMsg ? '盗塁：' + stealMsg
+  if (mode === 'bat' && phase === 'wait') setHint(derby ? DERBY_HINT : timeOut ? 'タイム中。作戦をゆっくり選んで「プレイ再開」' : stealMsg ? '盗塁：' + stealMsg
     : sign ? 'サイン：' + SIGN_HINT[sign] : stealers().length && !online ? '盗塁は投手が足を上げた瞬間に押すと好スタート（早すぎると牽制）' : '投手が投げたら、ボールが通る位置をタップして打つ');
 }
 $('#acts').addEventListener('click', e => {

@@ -97,7 +97,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
 #overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: rgba(6, 14, 12, .78); padding: 24px; }
 #overlay h1 { font: 400 clamp(30px, 9vw, 44px)/1.1 var(--f-disp); margin: 0; color: var(--lamp); text-wrap: balance; }
-#overlay p { margin: 0; max-width: 30ch; color: var(--chalk); }
+#overlay p { white-space: pre-line; margin: 0; max-width: 30ch; color: var(--chalk); }
 #overlay[hidden] { display: none; }
 #ospk { font: 700 13px var(--f-body); color: #fff; background: var(--clay); border-radius: 999px; padding: 4px 12px; }
 #ospk:empty { display: none; }
@@ -221,7 +221,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .seg[hidden] { display: none; }
 /* メニュー類が開いている間は試合用の表示をしまって、画面いっぱいに */
 #app.ov .board, #app.ov .ctl { display: none; }
-#app.ov #cmtBtn, #app.ov #bgmBtn, #app.ov #goal, #app.ov #goalBtn, #app.ov #spd, #app.ov #hapB, #app.ov #cmt, #app.ov #hint, #app.ov #hap { visibility: hidden; }
+#app.ov #cmtBtn, #app.ov #bgmBtn, #app.ov #goal, #app.ov #goalBtn, #app.ov #spd, #app.ov #hapB, #app.ov #cmt, #app.ov #hint, #app.ov #hap, #app.ov #stampBtn, #app.ov #stampTray, #app.ov .stamp { visibility: hidden; }
 
 #overlay { background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(6, 14, 12, .5), rgba(6, 14, 12, .93) 78%); gap: 16px; }
 #overlay.clear { background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(6, 14, 12, .15), rgba(6, 14, 12, .75) 80%); }
@@ -425,6 +425,17 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 #story-movie button { min-height: 44px; padding: 10px 13px; font: 500 14px/1.5 var(--f-body); }
 #story-movie button[hidden] { display: none; }
 @media (max-height: 470px) { #story-movie { justify-content: flex-start; } }
+
+/* 応援スタンプ（オンライン） */
+#stampBtn { position: absolute; top: 120px; right: 12px; z-index: 5; font: 700 12px var(--f-body); color: var(--chalk); background: rgba(6, 14, 12, .6); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; min-height: 36px; }
+#stampBtn[hidden], #stampTray[hidden] { display: none; }
+#stampTray { position: absolute; top: 162px; right: 12px; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-radius: 14px; background: rgba(6, 14, 12, .9); border: 1px solid var(--line); }
+#stampTray button { font: 700 13px var(--f-body); color: var(--chalk); background: rgba(255, 255, 255, .08); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; min-height: 44px; white-space: nowrap; }
+.stamp { position: absolute; top: 50px; z-index: 4; display: flex; align-items: center; gap: 5px; padding: 5px 12px 5px 6px; border-radius: 999px; background: #fffdf6; color: #2b1d16; font: 700 14px var(--f-body); box-shadow: 0 4px 12px rgba(0, 0, 0, .4); pointer-events: none; opacity: 0; transform: scale(.6); transition: opacity .2s, transform .2s; }
+.stamp.show { opacity: 1; transform: none; }
+.stamp img { width: 28px; height: 28px; } .stamp b { font-size: 20px; }
+#stampYou { left: 12px; } #stampMe { right: 12px; top: 164px; opacity: 0; }
+#stampMe.show { opacity: .92; }
 </style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "07766e8bf1f34c78b7ddf9bce275726f"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -456,6 +467,10 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     <button id="goalBtn" aria-label="試合の情報を開く・閉じる" aria-expanded="false" hidden>☰</button>
     <div id="goal"></div>
     <div id="hapB"></div>
+    <button id="stampBtn" aria-label="応援スタンプを送る" aria-expanded="false" hidden>😊 スタンプ</button>
+    <div id="stampTray" hidden></div>
+    <div id="stampYou" class="stamp" role="status"></div>
+    <div id="stampMe" class="stamp" role="status"></div>
     <div id="overlay">
       <div id="ospk"></div>
       <div id="obadge" hidden></div>
@@ -793,6 +808,7 @@ const TYPES = {
 
 /* ---- game state ---- */
 let mode = 'bat', ptype = 'str', story = null;
+let derby = null;                // ホームラン競争（08-extras.js）{ team, n, pts, hr, best, streak }
 let G = null;
 let phase = 'idle';            // idle | wait | deliver | fly | result
 let ball = null, swing = null, play = null, batAnim = null, pending = null, flick = null, aim = null;
@@ -820,11 +836,17 @@ const HAP = [
   { t: 'windD', i: '↙', n: '向かい風…', d: 'この回、フライが伸びにくい' },
   { t: 'rain', i: '☂', n: '雨が降ってきた！', d: 'この回、ぬかるんでエラーが出やすい' },
   { t: 'wave', i: '〜', n: '球場がウェーブ！', d: 'この回、攻撃側のミートが上がる' },
-  { t: 'dark', i: '●', n: '照明トラブル！', d: '次の2球、ボールが見えにくい' }
+  { t: 'dark', i: '●', n: '照明トラブル！', d: '次の2球、ボールが見えにくい' },
+  { t: 'nap', i: 'Z', n: 'センターが居眠り…', d: 'この回、センターへのフライがヒットになる' },
+  { t: 'yarn', i: '◎', n: '毛糸玉がコロコロ！', d: 'この回、野手が気を取られてエラーしやすい' },
+  { t: 'bird', i: '♪', n: '小鳥がボールに！', d: '次の2球、ボールがふらふら飛ぶ' },
+  { t: 'hop', i: '↑', n: '野手がぴょんぴょん！', d: 'この回、内野ゴロがヒットになりやすい' }
 ];
+const HAP_V1 = 5;   // 最初の版からある種類の数。オンラインで、どちらかの端末が古い版なら、この数だけから選ぶ（抽選がずれないように）
+const hapCount = () => online ? clamp(Math.floor(Number(onl.opts && onl.opts.hapN)) || HAP_V1, HAP_V1, HAP.length) : HAP.length;
 const hapOn = t => !!(G && G.hap && G.hap.inn === G.inning && G.hap.t === t);
-function darkNow() {
-  if (!G || !G.hap || G.hap.t !== 'dark' || G.hap.inn !== G.inning || G.hap.left <= 0) return false;
+function hapBall(t) {                                            // 「次の2球」型のハプニングを1球ぶん使う
+  if (!hapOn(t) || G.hap.left <= 0) return false;
   G.hap.left--; return true;
 }
 const hapQ = []; let hapBusy = false, hapEl = null;
@@ -853,7 +875,7 @@ function rollHap(odd) {
   const f = () => { const a = Math.random(), b = Math.random(); return [a, b]; };
   const [a, b] = online ? withSeed(((onl.seed || 0) + G.inning * 104729) >>> 0, f) : f();
   if (a > 0.3) return;
-  const h = HAP[Math.floor(b * HAP.length)];
+  const h = HAP[Math.floor(b * hapCount())];
   G.hap = { t: h.t, inn: G.inning, left: 2 };
   queueHap({ n: h.n, d: h.d, say: true, t: h.t }, w);
 }
@@ -946,11 +968,12 @@ function hud() {
   pitchIcons();
   $('#stage').classList.toggle('rain', hapOn('rain'));
   const hb = G && G.hap && G.hap.inn === G.inning ? HAP.find(h => h.t === G.hap.t) : null;
-  $('#hapB').textContent = hb && !(hb.t === 'dark' && G.hap.left <= 0) ? hb.i + ' ' + hb.n.replace(/[！…]/g, '') : '';
+  $('#hapB').textContent = hb && !(/^(dark|bird)$/.test(hb.t) && G.hap.left <= 0) ? hb.i + ' ' + hb.n.replace(/[！…]/g, '') : '';
   $('#inn').textContent = Math.min(G.inning, 3) + '回';
   dots('#db', 3, G.b); dots('#ds', 2, G.s); dots('#do', 2, G.outs);
+  if (derby) $('#inn').textContent = '残り' + (DERBY_N - derby.n) + '球';
   G.bases.forEach((v, i) => $('#b' + (i + 1)).classList.toggle('on', !!v));
-  $('#runs').textContent = G.runs;
+  $('#runs').textContent = derby ? derby.pts : G.runs;
   $('#slab').textContent = mode === 'bat' ? '得点' : '失点';
   if (twoTeam()) {
     const sc = onlineScore();
@@ -1096,12 +1119,13 @@ function contact(dt, d, vy, speed, boost, crit, evAdd) {
   if (beastForRole('bat')) { dt *= 0.65; d *= 0.7; evAdd = (evAdd || 0) + 15; }
   if (beastForRole('pit')) { d += 0.35; dt *= 1.3; }
 
+  if (derby) evAdd = (evAdd || 0) + 6;
   if (crit) dt *= 0.65;                                   // 会心の一振り：ミートの時間の幅が広がる
   const tB = trT('bat'), tF = trT('fld');                 // どうぶつ固有スキル（ストーリー以外）
   const gutsOn = tB === 'home' && G.s === 2;
   if (gutsOn) dt *= 0.8;                                  // 忠犬ガッツ：2ストライクから粘れる
   evAdd = (evAdd || 0) + (tB === 'away' ? 8 : 0) - (tF === 'kuma' ? 8 : 0);   // 笹パワー / 重い剛腕
-  const BT = curBatter(), bm = (0.7 + 0.1 * BT.m) * (BT.side === pitcherHand() ? 0.94 : 1.04);   // platoon edge vs opposite-handed pitchers
+  const BT = curBatter(), bm = (0.7 + 0.1 * BT.m) * (derby ? 1 : BT.side === pitcherHand() ? 0.94 : 1.04);   // platoon edge vs opposite-handed pitchers
   dt /= bm; d /= bm;
   const qt = 1 - Math.pow(Math.min(1, Math.abs(dt) / 0.15), 1.5);
   const qd = 1 - Math.min(1, d / 0.8);
@@ -1113,7 +1137,7 @@ function contact(dt, d, vy, speed, boost, crit, evAdd) {
   if (q < 0.18) return { kind: 'miss', q };
   let dir = clamp(dt / 0.12 * 38 + gauss() * 6, -75, 75);
   if (BT.side === 'L') dir = -dir;                         // a left-handed hitter pulls to right field
-  const launch = 12 - vy * 40 + gauss() * 3;   // 現実どおり：ボールの下を叩くと上がる（フライ）、上を叩くとゴロ
+  const launch = (derby ? 18 : 12) - vy * 40 + gauss() * 3;   // 現実どおり：ボールの下を叩くと上がる（フライ）、上を叩くとゴロ
   const ev = Math.max(30, 70 + 100 * q + (speed - 110) * 0.25 + (boost ? 18 : 0) + (crit ? 30 : 0) + (evAdd || 0) + (BT.p - 3) * 9 - reach * 15);
   if (q < 0.32 || Math.abs(dir) > 45) {
     if (Math.abs(dir) <= 45) dir = (dir < 0 ? -1 : 1) * rnd(50, 80);
@@ -1151,6 +1175,7 @@ function contact(dt, d, vy, speed, boost, crit, evAdd) {
 
 /* ---- pitch flight ---- */
 function launchBall(o) {
+  setStampTray(false);
   if (typeof setGoalOpen === 'function') setGoalOpen(false);   // 球が来る間は、試合の情報を閉じる（投手にかかるため）
   if (beastForRole('pit')) o = { ...o, speed: 200 };
   let dk = false;
@@ -1159,11 +1184,12 @@ function launchBall(o) {
   commentPitch(o);
   const P0 = squashJ(pitcherJ(1), MOUND_Y).hR;
   const v = o.speed / 3.6, real = Math.abs(P0.z) / v;
+  const bird = hapBall('bird');                                 // 小鳥：途中でふらつく（着く場所は変わらない）
   ball = {
-    key: o.key, speed: o.speed, vn: !!o.vn || (dk = darkNow()), dk, T: [o.tx, o.ty], P0,
+    key: o.key, speed: o.speed, vn: !!o.vn || (dk = hapBall('dark')), dk, T: [o.tx, o.ty], P0,
     tgt: zoneToWorld(o.tx, o.ty), app: zoneToWorld(o.tx + T.brk[0] * BRK * hs, o.ty + T.brk[1] * BRK),
     n: T.n, gf: T.gf, real, dur: real * SLOW, start: now_(), done: false,
-    wob: T.wob || 0, ph: rnd(0, 6.28), ph2: rnd(0, 6.28),
+    bird, wob: (T.wob || 0) + (bird ? 0.45 : 0), ph: rnd(0, 6.28), ph2: rnd(0, 6.28),
     axis: V(T.ax[0], T.ax[1] * hs, T.ax[2] * hs).normalize(), rps: T.rps
   };
   swing = null; play = null; batAnim = null; phase = 'fly';
@@ -1263,17 +1289,17 @@ function cpuBat() {
     return;
   }
   const T = ball.T, o = Math.max(Math.abs(T[0]), Math.abs(T[1])), inz = o <= 1.05;
-  const ty = TYPES[ball.key];
+  const ty = TYPES[ball.key], hard = ty.hard + (ball.bird ? 0.5 : 0);
   const LV = cpuLv();
   let p = inz ? 0.85 : 0.22 * LV.chase;
   if (G.s === 2) p = inz ? 0.97 : Math.min(0.85, 0.5 * LV.chase);
   if (o > 1.5) p = 0.05;
   const sq = pitchCraft(LV);
-  const tsd = (0.045 + Math.max(0, ball.speed - 110) / 40 * 0.03 + ty.hard * 0.03) * (ball.vn ? 2.8 : 1) * LV.tsd * sq.t;   // 消える魔球：見えない間は大きくタイミングがずれる
+  const tsd = (0.045 + Math.max(0, ball.speed - 110) / 40 * 0.03 + hard * 0.03) * (ball.vn ? 2.8 : 1) * LV.tsd * sq.t;   // 消える魔球：見えない間は大きくタイミングがずれる
   const BT = curBatter();
   const k = {
     swing: Math.random() < p, dt: gauss() * tsd,
-    d: (Math.abs(gauss()) * (0.30 + ty.hard * 0.18) + Math.max(0, o - 1) * 1.2) * (story && story.batSkill || 1) * LV.bat * (1.3 - 0.1 * BT.m) * sq.d + sq.dAdd + (ball.vn ? 0.3 : 0) + (magicActive() ? 0.35 : 0),
+    d: (Math.abs(gauss()) * (0.30 + hard * 0.18) + Math.max(0, o - 1) * 1.2) * (story && story.batSkill || 1) * LV.bat * (1.3 - 0.1 * BT.m) * sq.d + sq.dAdd + (ball.vn ? 0.3 : 0) + (magicActive() ? 0.35 : 0),
     vy: -0.1 + gauss() * 0.35
   };
   ball.cpu = k;
@@ -1302,6 +1328,7 @@ function extraBaseHit(c) {
 }
 /* online: the batter's device judges, sends the verdict with a seed, and both devices resolve it identically */
 function resolve(c, C) {
+  if (derby) return derbyResolve(c, C || ball.tgt.clone());
   if (online && mode === 'bat') {
     const seed = (Math.random() * 4294967296) >>> 0;
     send('result', { c, C: C ? [C.x, C.y, C.z] : null, seed, swung: !!(swing && !swing.bunt), beast: onlineBeastState() });
@@ -1311,6 +1338,8 @@ function resolve(c, C) {
 }
 function resolveCore(c, C) {
   c = extraBaseHit(c);
+  // 居眠り：センターへのフライが、取られずに落ちる（乱数は使わない）
+  if (hapOn('nap') && c.kind === 'play' && c.res === 'フライアウト' && Math.abs(c.dir) < 16 && c.dist >= 60) c = { ...c, res: 'ヒット', bases: 1, trait: 'センターは夢の中！' };
   queueBeastImpact(c);
   // Chapter 8's opening is a scripted demonstration, including balls outside the zone.
   if (storyOpeningPitch()) c = { kind: 'play', q: 1, dir: 0, ev: 180, launch: 32, dist: 150, res: 'ホームラン', bases: 4 };
@@ -1354,6 +1383,7 @@ function resolveCore(c, C) {
     if (st) { delay = st.arrive - now + 0.05; nextAt = Math.max(nextAt, st.arrive + 1.5); }
   } else {
     if (c.kind === 'play' && c.res === 'ゴロアウト' && !c.bunt && trT('bat') === 'usagi' && Math.random() < 0.1) { c.res = 'ゴロヒット'; c.bases = 1; c.trait = 'ぴょんぴょん内野安打！'; }
+    if (hapOn('hop') && c.kind === 'play' && c.res === 'ゴロアウト' && !c.bunt && Math.random() < 0.3) { c.res = 'ゴロヒット'; c.bases = 1; c.trait = '野手が跳んでる間に！'; }
     sfx.crack(c.q === undefined ? 0.6 : c.q, c.bunt ? 'bunt' : c.kind, c.kind === 'play' && c.bases === 4);
     commentContact(c);
     const sg = steal, hr = sg && sg.hitRun ? sg : null;
@@ -1381,7 +1411,7 @@ function resolveCore(c, C) {
         if (hr && c.bases === 1 && B0[0] && G.bases[1] && !G.bases[2]) { G.bases[2] = G.bases[1]; G.bases[1] = 0; t += '（エンドランで1塁から3塁へ）'; }
       }
       else {
-        if (!(onlineReview.replaying&&onlineReview.ctx.call.kind==='first') && c.res !== 'ポップフライ' && Math.random() < (play.grounder ? 0.07 : 0.05) * (hapOn('rain') ? 2.2 : 1)) {
+        if (!(onlineReview.replaying&&onlineReview.ctx.call.kind==='first') && c.res !== 'ポップフライ' && Math.random() < (play.grounder ? 0.07 : 0.05) * (hapOn('rain') ? 2.2 : hapOn('yarn') ? 3 : 1)) {
           t = advance(1, 'エラー！'); G.hits--; play.err = true; play.caught = false; play.endY = BALL_R; play.fr = 1;
           play.roll = play.hd.clone().multiplyScalar(play.grounder ? 7 : 3); play.run = B0;
         }
@@ -1475,6 +1505,7 @@ function clearPlay() {
 function afterResult() {
   flushBanner();
   applyEject();
+  if (derby) { derbyNext(); return; }
   if (online) { onlineAfterResult(); return; }
   if (match) { matchAfterResult(); return; }
   if (story) {
@@ -3474,6 +3505,7 @@ $('#goalBtn').addEventListener('click', () => setGoalOpen(!$('#goal').classList.
 function updateGoal() {
   const el = $('#goal');
   const idle = !G || phase === 'idle';
+  updateStampBtn();
   $('#goalBtn').hidden = idle;
   if (idle) { el.innerHTML = ''; setGoalOpen(false); goalWasIdle = true; return; }
   if (goalWasIdle && story) setGoalOpen(true, 4000);
@@ -3484,6 +3516,7 @@ function updateGoal() {
       + (onl.beast.home || onl.beast.away ? '<br>野性解放：' + ['home', 'away'].filter(s => onl.beast[s]).map(teamName).join('・') : '') + '<br>' + rosterLines();
     return;
   }
+  if (derby) { el.textContent = 'ホームラン競争　' + ROSTER[derby.team].name + '　' + derby.hr + '本' + (derby.best ? '　最長 ' + derby.best + 'm' : ''); return; }
   if (match) { el.innerHTML = 'CPU対戦 vs ' + ROSTER[match.opp].name + '（' + DIFF[diffLv].name + '）・' + (mode === 'bat' ? '攻撃中' : '守備中') + '<br>' + rosterLines(); return; }
   let s = '';
   if (story) {
@@ -3667,7 +3700,7 @@ function idle() { resetBeastEffects(); pausedAt = 0; clearPlay(); brawl = null; 
 /* ---- menu / free play / story flow ---- */
 function showMenu() {
   if (onl.ch || online) leaveRoom();
-  finishStoryEnding(); closeMascotGallery(); storyVisual(null); story = null; storySession = null; match = null; idle();
+  finishStoryEnding(); closeMascotGallery(); storyVisual(null); story = null; storySession = null; match = null; derby = null; idle();
   $('.seg').hidden = true; $('#menuBtn').hidden = true;
   const done = loadProgress();
   overlay({
@@ -3689,7 +3722,9 @@ const GUIDE = [
   ['遊び方 ③ 技・ギミック',
     '・「会心の一振り」はミート幅と飛距離アップ、「消える魔球」は球が途中で消えます\n' +
     '・「代打の切り札」「守護神」は1試合に1回ずつ、ここぞの場面で使えます\n' +
-    '・奇数回のサイコロ、回の頭のハプニング、どうぶつ固有スキルは「設定」でオン・オフできます']
+    '・奇数回のサイコロ、回の頭のハプニング、どうぶつ固有スキルは「設定」でオン・オフできます\n' +
+    '・「CPU対戦」の中に、10球の「ホームラン競争」があります\n' +
+    '・オンライン対戦では、右上の「スタンプ」で相手に気持ちを送れます']
 ];
 function showGuide(i, back) {
   i = i || 0; back = back || showMenu;
@@ -3703,7 +3738,7 @@ function showGuide(i, back) {
 function showSettings() {
   const row = (k, name, sub) => [name + '：' + (OPT[k] ? 'オン' : 'オフ') + '\n' + sub, () => { OPT[k] = !OPT[k]; saveOpt(); showSettings(); }];
   overlay({ title: '設定', plain: true, text: '次の試合から反映されます。オンライン対戦は部屋を作った人の設定になります。',
-    b1: row('dice', 'サイコロ', '奇数の回に攻撃側が振る'), b2: row('hap', 'ハプニング', '風・雨・ウェーブ・照明トラブル'),
+    b1: row('dice', 'サイコロ', '奇数の回に攻撃側が振る'), b2: row('hap', 'ハプニング', '風・雨・居眠り・小鳥など9種類'),
     b3: row('trait', 'どうぶつ固有スキル', 'チームごとの特性'), b4: row('skill', '技', '会心の一振り・消える魔球'), b5: ['クレジット', showCredits], b6: ['もどる', showMenu] });
 }
 /* クレジット（素材の出どころ。README と同じ内容） */
@@ -3713,7 +3748,7 @@ function showCredits() {
     b1: ['もどる', showSettings] });
 }
 function startFree() {
-  story = null; match = null;
+  story = null; match = null; derby = null;
   $('.seg').hidden = false; $('#menuBtn').hidden = false;
   setMode(mode);
 }
@@ -3722,7 +3757,7 @@ let match = null;   // { side: 'home'|'away'（自分が後攻か先攻か）, m
 function showCpuMenu() {
   overlay({ title: 'CPU対戦', text: '9回までの試合。表と裏で、打つのと投げるのを交代します。同点なら12回まで延長。（いまのCPU：' + DIFF[diffLv].name + '）',
     b1: ['先攻で試合', () => pickTeam('away')], b2: ['後攻で試合', () => pickTeam('home')],
-    b3: ['練習（打つだけ／投げるだけ）', startFree], b4: ['もどる', showMenu] });
+    b3: ['練習（打つだけ／投げるだけ）', startFree], b4: ['ホームラン競争（10球）', () => showDerbyMenu(0)], b5: ['もどる', showMenu] });
 }
 /* 自分のチームを選ぶ（相手はほかの4チームからランダム）→ CPUの強さ → 試合開始 */
 const TEAM_ORDER = ['home', 'away', 'neko', 'usagi', 'kuma'];
@@ -3750,7 +3785,7 @@ function matchRole() {
 }
 function matchHint() { return mode === 'bat' ? '投手が投げたら、ボールが通る位置をタップして打つ' : '弾く向きで球種が決まる。指を離した位置がコース、弾く速さが球速'; }
 function startMatch(side, mine) {
-  audioInit(); story = null; mine = mine || 'home';
+  audioInit(); story = null; derby = null; mine = mine || 'home';
   const opps = TEAM_ORDER.filter(t => t !== mine);
   match = { side, mine, opp: opps[Math.floor(Math.random() * opps.length)], score: { home: 0, away: 0 }, half: 0 };
   newGame(); G.maxHalf = 18; G.skill = opt('skill') ? { crit: 3, vn: 3 } : { crit: 0, vn: 0 };
@@ -4061,6 +4096,7 @@ function actOptions() {
   if (!G) return [];
   if (play && play.pend) return play.pend.opts.map(x => ['thr' + x.b, x.name + '\n' + x.sub + ' ' + (x.p >= 0.7 ? '◎' : x.p >= 0.5 ? '○' : '△')]);   // スロー中：送球先
   const o = [];
+  if (derby) return o;
   if (story && story.beast && storySession && storySession.beastLeft && (phase === 'wait' || phase === 'ready')) o.push(['beast', 'ビーストモード 1']);
   if (mode === 'bat') {
     if (phase === 'wait') {
@@ -4093,7 +4129,7 @@ function refreshAct() {
     b.className = 'chip' + (/^(crit|vn|closer|ph|beast)$/.test(k) ? ' sp' : '') + (armed(k) ? ' on' : ''); b.dataset.k = k; b.textContent = label;
     el.appendChild(b);
   });
-  if (mode === 'bat' && phase === 'wait') setHint(timeOut ? 'タイム中。作戦をゆっくり選んで「プレイ再開」' : stealMsg ? '盗塁：' + stealMsg
+  if (mode === 'bat' && phase === 'wait') setHint(derby ? DERBY_HINT : timeOut ? 'タイム中。作戦をゆっくり選んで「プレイ再開」' : stealMsg ? '盗塁：' + stealMsg
     : sign ? 'サイン：' + SIGN_HINT[sign] : stealers().length && !online ? '盗塁は投手が足を上げた瞬間に押すと好スタート（早すぎると牽制）' : '投手が投げたら、ボールが通る位置をタップして打つ');
 }
 $('#acts').addEventListener('click', e => {
@@ -4534,7 +4570,7 @@ function openChannel(code, onReady) {
   ch.on('presence', { event: 'sync' }, onPresence);
   ch.subscribe(status => {
     if (onl.ch !== ch) return;
-    if (status === 'SUBSCRIBED') { ch.track({ side: onl.side }); if (onReady) onReady(); }
+    if (status === 'SUBSCRIBED') { ch.track({ side: onl.side, hapN: HAP.length }); if (onReady) onReady(); }
     else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
       overlay({ title: '接続できません', text: '通信状態を確認して、もう一度試してください。', b1: ['もどる', showOnlineMenu] });
     }
@@ -4613,6 +4649,7 @@ function onMsg(m) {
     return;
   }
   if (onl.finished && m.type !== 'bye') return;
+  if (m.type === 'stamp') { receiveStamp(m); return; }
   if(m.type==='review-ready'&&m.version===1){onlineReview.pitchEnabled=m.pitch===1;onlineReview.pitchRules=m.rules===2;onlineReview.skipEnabled=m.skip===1;if(!onlineReview.enabled){onlineReview.enabled=true;if(onl.side==='home')send('review-ready',{version:1,pitch:1,rules:2,skip:1});}return;}
   if(m.type.startsWith('review-')){handleReviewMessage(m);return;}
   if(onlineReview.enabled&&m.type!=='bye'&&m.reviewStamp!==undefined&&m.reviewStamp!==onlineReview.stamp)return;
@@ -4630,8 +4667,13 @@ function onMsg(m) {
   else if (m.type === 'sign') { if (mode === 'pit' && m.n === onl.pn) onl.oppSign = m.s || null; }   // a sign sent after this pitch was thrown is dropped
 }
 
+/* 相手の端末が知っているハプニングの数（在室情報に載る）。古い版は載せてこないので、最初の5種類だけにする */
+function guestHapN() {
+  const st = onl.ch ? onl.ch.presenceState() : {}, k = others()[0], v = k && st[k] && st[k][0] ? Number(st[k][0].hapN) : 0;
+  return clamp(Math.floor(v) || HAP_V1, HAP_V1, HAP.length);
+}
 /* the host picks the shared seed (used for the inning dice) and starts */
-function hostStart() { onl.seed = (Math.random() * 4294967296) >>> 0; onl.opts = Object.assign({}, OPT); send('start', { seed: onl.seed, opts: onl.opts, review:1 }); beginOnline(); }
+function hostStart() { onl.seed = (Math.random() * 4294967296) >>> 0; onl.opts = Object.assign({}, OPT, { hapN: guestHapN() }); send('start', { seed: onl.seed, opts: onl.opts, review:1 }); beginOnline(); }
 /* a pickoff thrown by the pitcher: the batter's device runs the same play */
 function onPickMsg(m) {
   if (!online) return;
@@ -4642,7 +4684,7 @@ function onPickMsg(m) {
 /* ---- game flow ---- */
 function beginOnline() {
   resetOnlineReview();
-  onl.started = true; online = true; story = null; match = null;
+  onl.started = true; online = true; story = null; match = null; derby = null;
   onl.finished = false; onl.rematch = { mine: false, theirs: false };
   resetOnlineBeast();
   onl.timeLeft = 3; onl.oppTime = false; timeOut = false;
@@ -4822,12 +4864,13 @@ const TRAIT = {
   kuma: { n: '重い剛腕', d: '投げる球が重く、打たれても打球が弱い' },
   human: { n: '完全統制', d: '制球と守備に狂いがない' }
 };
-function trT(which) { return G && !story && opt('trait') ? teamsNow()[which] : null; }
+function trT(which) { return G && !story && !derby && opt('trait') ? teamsNow()[which] : null; }
 const GRADE = ['', 'E', 'D', 'C', 'B', 'A', 'S', 'S'];
 const handOf = x => (x || 'R').replace('*', '') || 'R', isStar = x => /\*/.test(x || '');
 
 /* which roster bats and which fields right now */
 function teamsNow() {
+  if (derby) return { bat: derby.team, fld: derby.team === 'away' ? 'home' : 'away' };
   if (match && G) { const bat = battingSide() === match.side ? match.mine : match.opp; return { bat, fld: bat === match.mine ? match.opp : match.mine }; }
   if (online && G) { const bat = battingSide() === 'home' ? 'home' : 'away'; return { bat, fld: bat === 'home' ? 'away' : 'home' }; }
   if (story && story.inn && G) {
@@ -4857,6 +4900,7 @@ function curBatter() {
   }
   const hand = handOf(b[3]), side = hand === 'S' ? (pitcherHand() === 'L' ? 'R' : 'L') : hand;
   const bn0 = G && G.bonus && G.bonus.pa === G.pa && G.bonus.inn === G.inning ? G.bonus : { m: 0, p: 0 };   // サイコロのボーナス（その回の最初の打席だけ）
+  if (derby) return { slot: slot + 1, name: b[0], m: 4, p: 5, sp: 3, hand, side, star: false, ph: false, team: t };   // ホームラン競争：全チーム同じ力
   const bn = { m: bn0.m + (hapOn('wave') ? 1 : 0), p: bn0.p };                                              // ウェーブ：その回の攻撃側ミート+1
   return { slot: slot + 1, name: b[0], m: clamp(b[1] + bn.m, 1, 6), p: clamp(b[2] + bn.p, 1, 6), sp: b[4] || ROSTER[t].run[slot] || 3, hand, side, star: isStar(b[3]), ph: sub, team: b[5] || t };
 }
@@ -5091,7 +5135,7 @@ function setCmtMode(m) {
 /* ---- hooks ---- */
 function commentPitch(o) {                       // called from launchBall
   const B = curBatter(), P = curPitcher(); cmt.bat = B.name; cmt.pit = P.name;
-  if (cmt.mode === 0) return;
+  if (cmt.mode === 0 || derby) return;
   if (o.vn) say(cmtLine('vanish'), 2);
   else if (o.key === 'gou') say(cmtLine('gou'), 2);
   else if (o.key === 'chg' && cmtRand() < 0.6) say(cmtLine('chg'), 1);
@@ -5152,6 +5196,170 @@ function commentBanner(t, s) {                   // called from showBanner (the 
   say(cmtLine(key), key === 'ball' || key === 'strike' || key === 'miss' || key === 'foul' ? 1 : 2, extra);
 }
 
+/* ---- 08-extras.js ---- */
+/* ===== お楽しみ要素：動物ハプニングの見た目 / 応援スタンプ（オンライン） / ホームラン競争 =====
+   ハプニングの種類と確率は 01-core の HAP・rollHap、効果は 01-core（resolveCore・launchBall）。ここは見た目だけで、試合の乱数は使わない。 */
+
+/* ---- 動物ハプニングの見た目。球が来ている間は消して、打つ・投げる邪魔をしない ---- */
+const hapFx = { k: 0, yarn: null, bird: null, zzz: null };
+const NAP_I = 5;                                              // FPOS のセンター
+function hapSprite(w, h, draw) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
+  s.visible = false; scene.add(s); return s;
+}
+function hapFxInit() {                                         // 最初に必要になったときに1回だけ作る
+  if (hapFx.yarn) return;
+  hapFx.yarn = hapSprite(128, 128, g => {
+    g.clearRect(0, 0, 128, 128); g.lineWidth = 5; g.lineCap = 'round';
+    g.fillStyle = '#f0708e'; g.strokeStyle = '#3a2a24'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill(); g.stroke();
+    g.save(); g.clip(); g.strokeStyle = '#b8385a';
+    for (let i = -3; i < 4; i++) { g.beginPath(); g.ellipse(64 + i * 17, 64 + i * 6, 14, 58, 0.5, 0, 7); g.stroke(); }
+    g.restore();
+  });
+  hapFx.bird = hapSprite(128, 128, g => {
+    g.clearRect(0, 0, 128, 128); g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#3a2a24';
+    g.fillStyle = '#5fb7e8'; g.beginPath(); g.moveTo(30, 74); g.lineTo(4, 58); g.lineTo(12, 88); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(62, 74, 38, 34, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(68, 86, 22, 17, 0, 0, 7); g.fill();
+    g.fillStyle = '#ffb42e'; g.beginPath(); g.moveTo(97, 62); g.lineTo(122, 70); g.lineTo(97, 80); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#1b1a1f'; g.beginPath(); g.arc(80, 62, 6, 0, 7); g.fill();
+    g.fillStyle = '#3f8fc4'; g.beginPath(); g.ellipse(46, 74, 18, 12, 0.5, 0, 7); g.fill(); g.stroke();
+  });
+  hapFx.zzz = hapSprite(128, 128, g => {
+    g.clearRect(0, 0, 128, 128); g.fillStyle = '#ffffff'; g.strokeStyle = '#2b3a66'; g.lineJoin = 'round';
+    [[14, 118, 44], [50, 84, 58], [82, 46, 46]].forEach(([x, y, s]) => { g.font = '900 ' + s + 'px sans-serif'; g.lineWidth = 9; g.strokeText('Z', x, y); g.fillText('Z', x, y); });
+  });
+}
+const yarnAt = (now, out) => out.set(15 * Math.sin(now * 0.7), 0.75, -31 + 5 * Math.cos(now * 1.1));
+function updateHapFx(now, dt) {
+  const y = hapOn('yarn'), n = hapOn('nap'), h = hapOn('hop'), bd = !!(ball && ball.bird) && !ball.done && !play;
+  if (y || n || bd) hapFxInit();
+  const quiet = phase === 'deliver' || phase === 'fly' || phase === 'idle';
+  hapFx.k = clamp(hapFx.k + ((y || n || h) && !quiet ? dt * 5 : -dt * 8), 0, 1);
+  if (!hapFx.yarn) return;
+  hapFx.yarn.visible = y && hapFx.k > 0.02;
+  if (hapFx.yarn.visible) { yarnAt(now, hapFx.yarn.position); hapFx.yarn.scale.setScalar(1.5 * hapFx.k); hapFx.yarn.material.rotation = -9 * Math.sin(now * 0.7); }
+  hapFx.zzz.visible = n && hapFx.k > 0.02 && napping();
+  if (hapFx.zzz.visible) { hapFx.zzz.position.set(FPOS[NAP_I][0] + 3, 4.2 + Math.sin(now * 2) * 0.5, FPOS[NAP_I][1]); hapFx.zzz.scale.setScalar(5 * hapFx.k); }
+}
+function updateHapBird(now) {                                  // 球の位置が決まったあとに、球の上へ重ねる
+  if (!hapFx.bird) return;
+  const on = !!(ball && ball.bird) && !ball.done && !play && ballMesh.visible;
+  hapFx.bird.visible = on;
+  if (on) { hapFx.bird.position.copy(ballMesh.position); hapFx.bird.position.y += 0.1 + Math.abs(Math.sin(now * 12)) * 0.03; hapFx.bird.scale.setScalar(0.24); }
+}
+/* センターが眠っているか（アウトになる打球を追うときだけ、起きて走る） */
+function napping() { return hapOn('nap') && brawlK(now_()) <= 0 && !(play && play.bi === NAP_I && play.caught); }
+/* 野手1人の体の位置を、ハプニングに合わせて動かす */
+function hapPose(J, i, x, z, yaw, now) {
+  if (i === NAP_I && napping()) return superPose(J, 'dive', 1.1, x, z, yaw);
+  // 打球を追う野手・塁に入る野手のほかは、跳び続ける
+  if (hapFx.k > 0 && hapOn('hop') && !(play && (play.bi === i || (play.cover && play.cover[i])))) { const up = 1.1 * hapFx.k * Math.abs(Math.sin(now * 6 + i * 1.3)); for (const k in J) J[k].y += up; }
+  return J;
+}
+
+/* ---- 応援スタンプ（オンライン）：試合の結果には関わらない。古い版の相手は、この通知を無視する ---- */
+const STAMPS = [['👍', 'ナイス！'], ['😮', 'すごい！'], ['😱', 'うわー！'], ['😅', 'ドンマイ！'], ['🔥', '負けないぞ！'], ['🙏', 'ありがとう！']];
+const stampS = { sent: -9, got: -9, tm: {} };
+function setStampTray(on) { $('#stampTray').hidden = !on; $('#stampBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); }
+function updateStampBtn() {
+  const on = online && onl.started && !onl.finished && phase !== 'idle';
+  $('#stampBtn').hidden = !on;
+  if (!on) { setStampTray(false); ['#stampMe', '#stampYou'].forEach(s => $(s).classList.remove('show')); }
+}
+function showStamp(i, mine) {
+  const id = mine ? '#stampMe' : '#stampYou', el = $(id), side = mine ? onl.side : (onl.side === 'home' ? 'away' : 'home');
+  el.textContent = '';
+  const im = new Image(); im.src = teamIcon(side); im.alt = '';
+  const e = document.createElement('b'), t = document.createElement('span'); e.textContent = STAMPS[i][0]; t.textContent = STAMPS[i][1];
+  if (mine) el.append(im, e); else el.append(im, e, t);              // 自分のぶんは小さく（投手にかからないように）
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(stampS.tm[id]); stampS.tm[id] = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function sendStamp(i) {
+  setStampTray(false);
+  if (!online || !onl.started || onl.finished || !STAMPS[i] || now_() - stampS.sent < 1.5) return false;   // 連打よけ
+  stampS.sent = now_(); send('stamp', { i }); showStamp(i, true); return true;
+}
+function receiveStamp(m) {
+  if (!online || !onl.started || !Number.isInteger(m.i) || !STAMPS[m.i] || now_() - stampS.got < 1) return;
+  stampS.got = now_(); showStamp(m.i, false); if (ac) burst(880, 0.09, 0.12, 'triangle');
+}
+STAMPS.forEach(([e, t], i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = e + ' ' + t;
+  b.addEventListener('click', () => sendStamp(i)); $('#stampTray').appendChild(b);
+});
+$('#stampBtn').addEventListener('click', () => { audioInit(); setStampTray($('#stampTray').hidden); });
+
+/* ---- ホームラン競争：10球。1本1点、最後の1球だけ2点。打者の力は全チーム同じ（点数を友達と比べられるように） ---- */
+const DERBY_N = 10, DERBY_KEY = 'yakyu-derby', DERBY_HINT = 'ボールの少し下を叩くと、よく飛ぶ';
+function derbyBest() {
+  try { const v = JSON.parse(localStorage.getItem(DERBY_KEY) || '{}') || {}; return { pts: Number(v.pts) || 0, dist: Number(v.dist) || 0 }; } catch (e) { return { pts: 0, dist: 0 }; }
+}
+function showDerbyMenu(page) {
+  const b = derbyBest(), ts = page ? TEAM_ORDER.slice(3) : TEAM_ORDER.slice(0, 3);
+  const o = { title: 'ホームラン競争', text: DERBY_N + '球で何本打てる？ 1本1点、最後の1球は2点。\n' + (b.pts ? '自己ベスト ' + b.pts + '点　最長 ' + b.dist + 'm' : 'どのチームでも、打者の力は同じです。') };
+  ts.forEach((t, i) => { o['b' + (i + 1)] = [ROSTER[t].name, () => startDerby(t), t]; });
+  if (page) { o.b3 = ['◀ もどる', () => showDerbyMenu(0)]; } else { o.b4 = ['ほかのチーム ▶', () => showDerbyMenu(1)]; o.b5 = ['もどる', showCpuMenu]; }
+  overlay(o);
+}
+function startDerby(team) {
+  audioInit(); story = null; match = null; clearPlay();
+  derby = { team, n: 0, pts: 0, hr: 0, best: 0, streak: 0 };
+  mode = 'bat'; newGame(); G.skill = { crit: 0, vn: 0 };
+  const bats = ROSTER[team].bat; teamState(team).order = bats.reduce((a, x, i) => x[2] > bats[a][2] ? i : a, 0);   // 見た目は、そのチームの一番の長距離打者
+  $('.seg').hidden = true; $('#menuBtn').hidden = false; $('#pitches').hidden = true; $('#overlay').hidden = true;
+  setTeams(); resize(); phase = 'wait'; nextAt = now_() + 2.6; hud();
+  showBanner(DERBY_N + '球勝負！', '何本スタンドに入る？', 'g'); setHint(DERBY_HINT);
+}
+function derbyPitch() {
+  const n = derby.n, key = n < 3 ? 'str' : ['str', 'cur', 'str', 'sli', 'chg', 'two'][Math.floor(Math.random() * 6)];
+  launchBall({ key, speed: 104 + n * 2.6 + rnd(-3, 3) - (key === 'cur' || key === 'chg' ? 10 : 0), tx: rnd(-0.55, 0.55), ty: rnd(-0.5, 0.5) });
+}
+function derbyResolve(c, C) {
+  const now = now_(), last = derby.n === DERBY_N - 1;
+  phase = 'result'; ball.done = true; play = null; derby.n++;
+  let t, sub = '', tn = 'n', delay = 0, cheer = 0;
+  if (c.kind === 'take' || c.kind === 'miss') {
+    if (!ball.mitt) sfx.mitt(ball.speed);
+    t = c.kind === 'take' ? '見逃し' : '空振り'; tn = 'b'; derby.streak = 0;
+    ghostOn = true; ghostRing.position.set(ball.tgt.x, ball.tgt.y, 0.005);
+    nextAt = now + 1.4;
+  } else {
+    const hr = c.kind === 'play' && c.bases === 4;
+    sfx.crack(c.q, c.kind, hr); commentContact(c);
+    play = makePlay(c, ball.tgt.clone(), now); play.sp = null; if (play.caught) play.endY = 1.35;
+    const m = Math.round(play.dist);
+    if (hr) {
+      derby.hr++; derby.streak++; derby.pts += last ? 2 : 1; derby.best = Math.max(derby.best, m);
+      t = 'ホームラン！'; sub = m + 'm' + (last ? '　ラスト2点！' : derby.streak > 1 ? '　' + derby.streak + '連発！' : ''); tn = 'g'; cheer = 1.6;
+      bgmHR(); celebrate(now + 0.5, last || derby.streak > 2 ? 6 : 3);
+    } else {
+      derby.streak = 0;
+      t = c.kind === 'foul' ? 'ファウル' : c.launch >= 15 && c.dist >= 80 ? 'おしい！' : c.launch < 15 ? '上がらない…' : '届かない…';
+      if (c.kind === 'play') sub = m + 'm';
+    }
+    delay = Math.min(play.T, 2.4) * 0.9; nextAt = now + Math.max(2.2, play.T + 1.2);
+    playShot(play, now); shakeUntil = now + (hr ? 0.25 : 0.12); shakeAmp = hr ? 0.03 : 0.012;
+    fxFlash = now; flashRing.position.set(C.x, C.y, 0.02);
+  }
+  queueBanner(now + delay, t, sub, tn, cheer); setHint('');
+}
+function derbyNext() {
+  clearPlay();
+  if (derby.n >= DERBY_N) { showDerbyOver(); return; }
+  phase = 'wait'; nextAt = now_() + 1.5; hud(); setHint(DERBY_HINT);
+  if (derby.n === DERBY_N - 1) { showBanner('ラスト1球！', '入れば2点', 'g'); nextAt += 0.8; }
+}
+function showDerbyOver() {
+  const d = derby, b = derbyBest(), rec = d.pts > b.pts;
+  try { localStorage.setItem(DERBY_KEY, JSON.stringify({ pts: Math.max(d.pts, b.pts), dist: Math.max(d.best, b.dist) })); } catch (e) {}
+  idle(); derby = null;
+  if (rec) celebrate(now_() + 0.2, 6);
+  overlay({ clear: rec, title: d.pts + '点！', text: (rec ? '新記録！\n' : '') + 'ホームラン ' + d.hr + '本' + (d.best ? '　最長 ' + d.best + 'm' : '') + '\n自己ベスト ' + Math.max(d.pts, b.pts) + '点　最長 ' + Math.max(d.best, b.dist) + 'm',
+    b1: ['もう一度', () => startDerby(d.team)], b2: ['友達に送る', () => shareLink('「どうぶつベースボール」のホームラン競争で ' + d.pts + '点' + (d.best ? '（最長' + d.best + 'm）' : '') + '！ 超えられる？', PAGES_URL)], b3: ['メニュー', showMenu] });
+}
+
 /* ---- 09-main.js ---- */
 
 /* ===== batted ball ===== */
@@ -5159,7 +5367,7 @@ function makePlay(c, C, now) {
   const th = c.dir * D2R, hx = Math.sin(th), hz = -Math.cos(th);
   const grounder = c.launch < 5, isOut = c.kind === 'play' && c.bases === 0, hr = c.bases === 4, foul = c.kind === 'foul';
   const fd = foul ? 999 : fenceDist(hx, hz);
-  let dd = Math.min(c.dist, 135);
+  let dd = Math.min(c.dist, derby ? 175 : 135);
   if (grounder && isOut) dd = Math.min(dd, rnd(24, 34));
   else if (grounder && !isOut) dd = Math.max(dd, rnd(42, 54));   // ゴロヒットは内野を抜けて転がる
   if (isOut && !grounder) dd = Math.min(dd, fd - 5);
@@ -5286,9 +5494,10 @@ function updateFaces(now, k) {
   if (fight) { brawlCloud.material.rotation = Math.sin(now * 9) * 0.15; const s = 3.4 + Math.sin(now * 21) * 0.3; brawlCloud.scale.set(s, s, 1); brawlCloud.position.set(Math.sin(now * 17) * 0.12, 1.2 + Math.sin(now * 13) * 0.1, -0.8); }
 }
 function updateFielders(now, k) {
+  const nap = napping(), lookYarn = hapFx.k > 0.5 && hapOn('yarn') && !play;
   const ready = phase === 'fly' || phase === 'deliver' || (phase === 'wait' && k > 0.6) ? 1 : 0.3;
   fielderF.forEach((f, i) => {
-    let x = FPOS[i][0], z = FPOS[i][1], yaw = Math.atan2(-x, -z), mv = 0, reach = 0, rd = ready, spU = null;
+    let x = FPOS[i][0], z = FPOS[i][1], yaw = lookYarn && i < 4 ? Math.atan2(hapFx.yarn.position.x - x, hapFx.yarn.position.z - z) : Math.atan2(-x, -z), mv = 0, reach = 0, rd = ready, spU = null;
     const bk = brawlK(now);
     if (bk > 0) {                                              // 乱闘：みんな本塁に集まってもみ合う
       const a = i / FPOS.length * 6.283 + 0.4, r = 1.1 + 0.45 * (i % 3), tx = Math.sin(a) * r, tz = -0.8 + Math.cos(a) * r, e = easeOut(bk);
@@ -5314,7 +5523,7 @@ function updateFielders(now, k) {
         }
       } else yaw = Math.atan2(BASE_PT[targetBase].x - x, BASE_PT[targetBase].z - z);
     } else
-    if (play) {
+    if (play && !(nap && i === NAP_I)) {
       rd = 0.5;
       if (play.bi === i) {
         const u = (now - play.start - 0.12) / play.T;
@@ -5333,6 +5542,7 @@ function updateFielders(now, k) {
     }
     let J = squashJ(fielderJ(x, z, yaw, now * 11 + i * 1.7, mv, rd, reach), 0);
     if (spU !== null) J = superPose(J, play.sp, spU, x, z, yaw);
+    else J = hapPose(J, i, x, z, yaw, now);
     poseFig(f, J, yaw, yaw);
     faceFor(f, fielderFace(i, k), now);
   });
@@ -5536,12 +5746,14 @@ function update(now, dt) {
   }
   const gb = giantActive() && phase !== 'idle' ? 1 : 0;
   batG.scale.set(1 + gb * 1.6, 1 + gb * 0.55, 1 + gb * 1.6);
+  updateHapFx(now, dt);
   updateFielders(now, k);
   updateFaces(now, k);
   updateRunAnim(now);
   updateRunning(now);
   refreshAct();
   updateBall(now, dt, pj);
+  updateHapBird(now);
   updateFx(now);
   updateShow(now, dt);
   updateCamera(now, dt);
@@ -5753,7 +5965,7 @@ function frame() {
     if (swing) swing.time += d;
   }
   if (phase === 'wait' && timeOut && !online) nextAt = Math.max(nextAt, now + 1.0);   // タイム中は投げない
-  if (phase === 'wait' && now >= nextAt) { if (!tryCpuPickoff(now)) cpuPitch(); }
+  if (phase === 'wait' && now >= nextAt) { if (derby) derbyPitch(); else if (!tryCpuPickoff(now)) cpuPitch(); }
   else if (phase === 'pick') stepPickoff(now);
   else if (phase === 'deliver' && now >= deliverStart + DELIVER) { const p = pending; pending = null; launchBall(p); }
   else if (phase === 'fly' && ball) stepFly(now);

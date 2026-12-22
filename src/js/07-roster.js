@@ -39,12 +39,13 @@ const TRAIT = {
   kuma: { n: '重い剛腕', d: '投げる球が重く、打たれても打球が弱い' },
   human: { n: '完全統制', d: '制球と守備に狂いがない' }
 };
-function trT(which) { return G && !story && opt('trait') ? teamsNow()[which] : null; }
+function trT(which) { return G && !story && !derby && opt('trait') ? teamsNow()[which] : null; }
 const GRADE = ['', 'E', 'D', 'C', 'B', 'A', 'S', 'S'];
 const handOf = x => (x || 'R').replace('*', '') || 'R', isStar = x => /\*/.test(x || '');
 
 /* which roster bats and which fields right now */
 function teamsNow() {
+  if (derby) return { bat: derby.team, fld: derby.team === 'away' ? 'home' : 'away' };
   if (match && G) { const bat = battingSide() === match.side ? match.mine : match.opp; return { bat, fld: bat === match.mine ? match.opp : match.mine }; }
   if (online && G) { const bat = battingSide() === 'home' ? 'home' : 'away'; return { bat, fld: bat === 'home' ? 'away' : 'home' }; }
   if (story && story.inn && G) {
@@ -74,6 +75,7 @@ function curBatter() {
   }
   const hand = handOf(b[3]), side = hand === 'S' ? (pitcherHand() === 'L' ? 'R' : 'L') : hand;
   const bn0 = G && G.bonus && G.bonus.pa === G.pa && G.bonus.inn === G.inning ? G.bonus : { m: 0, p: 0 };   // サイコロのボーナス（その回の最初の打席だけ）
+  if (derby) return { slot: slot + 1, name: b[0], m: 4, p: 5, sp: 3, hand, side, star: false, ph: false, team: t };   // ホームラン競争：全チーム同じ力
   const bn = { m: bn0.m + (hapOn('wave') ? 1 : 0), p: bn0.p };                                              // ウェーブ：その回の攻撃側ミート+1
   return { slot: slot + 1, name: b[0], m: clamp(b[1] + bn.m, 1, 6), p: clamp(b[2] + bn.p, 1, 6), sp: b[4] || ROSTER[t].run[slot] || 3, hand, side, star: isStar(b[3]), ph: sub, team: b[5] || t };
 }

@@ -129,7 +129,7 @@ function setCmtMode(m) {
 /* ---- hooks ---- */
 function commentPitch(o) {                       // called from launchBall
   const B = curBatter(), P = curPitcher(); cmt.bat = B.name; cmt.pit = P.name;
-  if (cmt.mode === 0) return;
+  if (cmt.mode === 0 || derby) return;
   if (o.vn) say(cmtLine('vanish'), 2);
   else if (o.key === 'gou') say(cmtLine('gou'), 2);
   else if (o.key === 'chg' && cmtRand() < 0.6) say(cmtLine('chg'), 1);
